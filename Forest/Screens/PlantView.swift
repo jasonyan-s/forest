@@ -46,18 +46,19 @@ struct PlantView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("First leaf").style(.footnote, Theme.secondary)
-                    HStack(alignment: .bottom, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         TextField("What did you talk about?", text: recorder.isRecording ? .constant(recorder.transcript) : $firstLeaf, axis: .vertical)
-                            .font(TextStyle.body.font).foregroundStyle(Theme.ink).lineLimit(1...5)
+                            .font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1...5)
                         Button { toggleMic() } label: {
-                            Image(systemName: recorder.isRecording ? "stop.fill" : "mic").font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
-                                .frame(width: 44, height: 44).background(Theme.record, in: Circle())
+                            Image(systemName: recorder.isRecording ? "stop.fill" : "mic").font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
+                                .frame(width: 36, height: 36).background(Theme.record, in: Circle())
+                                .frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(recorder.isRecording ? "Stop recording" : "Record first leaf")
                     }
-                    .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
-                    .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.leading, 14).padding(.trailing, 2)
+                    .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
@@ -77,9 +78,9 @@ struct PlantView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).style(.footnote, Theme.secondary)
             content()
-                .font(TextStyle.body.font).foregroundStyle(Theme.ink)
-                .padding(.horizontal, 14).frame(minHeight: 52)
-                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityLabel(label)
         }
     }

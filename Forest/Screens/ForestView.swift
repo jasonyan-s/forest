@@ -87,15 +87,15 @@ struct ForestView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
             TextField("Search people, topics, places", text: $query)
-                .font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary) }
                     .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 14).frame(minHeight: 48)
-        .card(radius: 16)
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .card(radius: 14)
     }
 
     private var matches: [(person: Person, line: String)] {

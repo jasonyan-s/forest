@@ -152,9 +152,10 @@ struct DebriefView: View {
             heading(person)
             TextEditor(text: $transcript)
                 .focused($typing)
-                .font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .scrollContentBackground(.hidden)
-                .padding(12)
+                .padding(10)
+                .frame(maxHeight: 220)
                 .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityLabel("What you talked about")
             BigButton(title: "Sort it") { typing = false; sort(person) }
