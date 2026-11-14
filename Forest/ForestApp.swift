@@ -6,6 +6,8 @@ struct ForestApp: App {
     @State private var store = ForestStore()
     @State private var app = AppState()
 
+    init() { Fonts.register() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -68,10 +70,16 @@ struct RootView: View {
 
 extension View {
     /// Destinations shared by every tab's navigation stack.
-    func forestRoutes() -> some View {
+    /// Pass a namespace to make an island open by zooming out of its tile, and close by zooming back in.
+    func forestRoutes(zoom: Namespace.ID? = nil) -> some View {
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .island(let id): IslandView(islandID: id)
+            case .island(let id):
+                if let zoom {
+                    IslandView(islandID: id).navigationTransition(.zoom(sourceID: id, in: zoom))
+                } else {
+                    IslandView(islandID: id)
+                }
             case .person(let id): PersonView(personID: id)
             case .planAhead(let id): PlanAheadView(personID: id)
             }
@@ -104,9 +112,12 @@ struct TabBar: View {
         }
         .padding(.top, 8)
         .padding(.horizontal, 8)
+        .animation(.snappy(duration: 0.2), value: app.tab)
         .background {
             Rectangle().fill(Theme.surface).shadow(color: .black.opacity(0.06), radius: 8, y: -2).ignoresSafeArea(edges: .bottom)
         }
+        // Clear space above the bar, so scrolled content stops short of the raised Water button and its badge.
+        .padding(.top, 30)
     }
 
     private func item(_ tab: Tab, _ title: String, _ asset: String?, system: String? = nil) -> some View {

@@ -33,7 +33,11 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Paths | Placeholder list of who introduced whom; not designed yet |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 
-Not started: reconnect notifications, pinch and pan across the island world, the Travel category page, dark mode, bundled fonts (Fraunces and Instrument Sans; the app falls back to the system serif and sans until the font files are added).
+Zoom: pinch the Forest map, or use the − and + beside search, to see three, two or one island across. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
+
+Not started: reconnect notifications, panning across one continuous island world, the Travel category page, dark mode.
+
+Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 44 pt tall.
 
 ## Apple Intelligence
 
@@ -58,6 +62,7 @@ The model needs an iPhone with Apple Intelligence switched on (iPhone 15 Pro or 
 | `AI/` | Apple Intelligence calls and the rules fallback |
 | `SpeechRecorder.swift` | Voice recording and live transcription |
 | `Assets.xcassets` | Leaf shapes and the four custom icons |
+| `Fonts/` | Fraunces and Instrument Sans (variable fonts from Google Fonts, SIL Open Font License, licence files alongside) |
 
 ## AI use
 

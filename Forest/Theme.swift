@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreText
 
 // Design tokens, copied from the "Forest tokens" and "Forest scale" variable collections
 // in the hi-fi Figma file. Never inline a hex value in a view: add it here first.
@@ -39,9 +40,9 @@ enum Theme {
 
 // MARK: Type
 
-/// The eleven text styles from the Figma file. Display styles are Fraunces, UI styles are
-/// Instrument Sans. Until the font files are bundled, each falls back to the matching system
-/// text style (New York serif for display), so Dynamic Type works either way.
+/// The eleven text styles from the Figma file, one step smaller than the Figma sizes (Jason's call
+/// after seeing them on a phone). Display styles are Fraunces, UI styles are Instrument Sans; both
+/// are bundled in Fonts/ and fall back to the system serif and sans if a file goes missing.
 enum TextStyle: CaseIterable {
     case largeTitle, title, name, number, quote
     case headline, body, callout, subhead, footnote, caption
@@ -64,16 +65,16 @@ enum TextStyle: CaseIterable {
 
     var size: CGFloat {
         switch self {
-        case .largeTitle: 34
-        case .title: 24
-        case .name: 20
-        case .number: 26
-        case .quote: 17
-        case .headline: 17
-        case .body: 16
-        case .callout: 15
-        case .subhead: 14
-        case .footnote: 13
+        case .largeTitle: 30
+        case .title: 22
+        case .name: 18
+        case .number: 24
+        case .quote: 16
+        case .headline: 16
+        case .body: 15
+        case .callout: 14
+        case .subhead: 13
+        case .footnote: 12
         case .caption: 11
         }
     }
@@ -108,13 +109,14 @@ enum TextStyle: CaseIterable {
         }
     }
 
-    /// PostScript names to try, in order. Static Google Fonts files use these.
+    /// PostScript names to try, in order. Both families ship as variable fonts; the second
+    /// Instrument Sans names are the ones CoreText gives instances that have no name of their own.
     private var fontNames: [String] {
         switch self {
-        case .largeTitle, .title, .name, .number: ["Fraunces-SemiBold", "Fraunces72pt-SemiBold", "Fraunces9pt-SemiBold"]
-        case .quote: ["Fraunces-Italic", "Fraunces72pt-Italic", "Fraunces9pt-Italic"]
-        case .headline: ["InstrumentSans-SemiBold"]
-        case .callout, .footnote, .caption: ["InstrumentSans-Medium"]
+        case .largeTitle, .title, .name, .number: ["Fraunces-SemiBold"]
+        case .quote: ["Fraunces-Italic"]
+        case .headline: ["InstrumentSans-SemiBold", "InstrumentSans-Regular_SemiBold"]
+        case .callout, .footnote, .caption: ["InstrumentSans-Medium", "InstrumentSans-Regular_Medium"]
         case .body, .subhead: ["InstrumentSans-Regular"]
         }
     }
@@ -123,7 +125,7 @@ enum TextStyle: CaseIterable {
         if let name = fontNames.first(where: { UIFont(name: $0, size: size) != nil }) {
             return .custom(name, size: size, relativeTo: relativeTo)
         }
-        let base = Font.system(relativeTo, design: isDisplay ? .serif : .default).weight(weight)
+        let base = Font.system(size: size, weight: weight, design: isDisplay ? .serif : .default)
         return self == .quote ? base.italic() : base
     }
 
@@ -139,6 +141,15 @@ extension View {
     func card(radius: CGFloat = 20, fill: Color = Theme.surface) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
+    }
+}
+
+enum Fonts {
+    /// Registers every bundled .ttf, so there is no font list to keep in Info.plist.
+    static func register() {
+        for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 }
 

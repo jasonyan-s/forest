@@ -9,6 +9,7 @@ struct PersonView: View {
     @Environment(\.openURL) private var openURL
     var personID: UUID
     @State private var openLeaf: LeafRef?
+    @State private var shown = false
 
     struct LeafRef: Identifiable { let id: UUID }
 
@@ -85,6 +86,9 @@ struct PersonView: View {
         return ZStack {
             Ellipse().fill(Theme.meadow).frame(width: 280, height: 40).offset(y: 96)
             TreeView(health: health, width: 190, hero: true)
+                .id(health)
+                .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
+                .scaleEffect(shown ? 1 : 0.8, anchor: .bottom)
             ForEach(Array(categories.prefix(4).enumerated()), id: \.element) { index, category in
                 Button {
                     if let leaf = person.leaves.filter({ $0.category == category }).max(by: { $0.date < $1.date }) { openLeaf = LeafRef(id: leaf.id) }
@@ -97,11 +101,16 @@ struct PersonView: View {
                     .background(Theme.surface, in: Capsule())
                     .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
+                .scaleEffect(shown ? 1 : 0.4).opacity(shown ? 1 : 0)
+                .animation(.spring(response: 0.45, dampingFraction: 0.7).delay(0.15 + Double(index) * 0.08), value: shown)
                 .offset(spots[index])
             }
         }
         .frame(maxWidth: .infinity).frame(height: 240)
+        .animation(.spring(response: 0.6, dampingFraction: 0.75), value: shown)
+        .animation(.spring(response: 0.7, dampingFraction: 0.7), value: health)
+        .onAppear { shown = true }
     }
 
     // MARK: How you know them

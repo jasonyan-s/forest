@@ -9,20 +9,34 @@ struct ForestView: View {
     @State private var namingIsland = false
     @State private var islandName = ""
     @State private var showingHello = false
+    @Namespace private var zoomSpace
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    // Zoom: three resting levels (three, two or one island across), or anything between by pinching.
+    private let levels: [CGFloat] = [0.66, 1, 2.1]
+    @State private var zoom: CGFloat = 1
+    @GestureState private var pinch: CGFloat = 1
+    private var tile: CGFloat { min(max(150 * zoom * pinch, 96), 320) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
-                    searchField
+                    HStack(spacing: 10) {
+                        searchField
+                        if query.isEmpty {
+                            ZoomControl(canZoomOut: zoom > levels[0] + 0.01, canZoomIn: zoom < levels[2] - 0.01,
+                                        zoomOut: { zoom = levels.last { $0 < zoom - 0.01 } ?? levels[0] },
+                                        zoomIn: { zoom = levels.first { $0 > zoom + 0.01 } ?? levels[2] })
+                        }
+                    }
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        LazyVGrid(columns: columns, spacing: 20) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: tile + 10), spacing: 12)], spacing: 20) {
                             ForEach(store.islands) { island in
-                                NavigationLink(value: Route.island(island.id)) { IslandCell(island: island) }
-                                    .buttonStyle(.plain)
+                                NavigationLink(value: Route.island(island.id)) {
+                                    IslandCell(island: island, width: tile).matchedTransitionSource(id: island.id, in: zoomSpace)
+                                }
+                                .buttonStyle(PressStyle())
                             }
                             Button { islandName = ""; namingIsland = true } label: {
                                 Label("New island", systemImage: "plus").font(TextStyle.callout.font).foregroundStyle(Theme.pine)
@@ -30,17 +44,23 @@ struct ForestView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        .animation(.spring(response: 0.45, dampingFraction: 0.82), value: zoom)
+                        .simultaneousGesture(
+                            MagnifyGesture()
+                                .updating($pinch) { value, state, _ in state = value.magnification }
+                                .onEnded { value in zoom = min(max(zoom * value.magnification, levels[0]), levels[2]) }
+                        )
                         Legend().frame(maxWidth: .infinity).padding(.top, 4)
                     } else {
                         results
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
-                .padding(.bottom, 44)
+                .padding(.bottom, 16)
             }
             .background(Theme.mapWater)
             .toolbar(.hidden, for: .navigationBar)
-            .forestRoutes()
+            .forestRoutes(zoom: zoomSpace)
             .alert("New island", isPresented: $namingIsland) {
                 TextField("Name", text: $islandName)
                 Button("Cancel", role: .cancel) {}
@@ -134,11 +154,12 @@ struct ForestView: View {
 private struct IslandCell: View {
     @Environment(ForestStore.self) private var store
     var island: Island
+    var width: CGFloat = 150
 
     var body: some View {
         let people = store.people(on: island)
         VStack(spacing: -6) {
-            IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 150)
+            IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: width)
             HStack(spacing: 6) {
                 Text(island.name).style(.callout)
                 Text("\(people.count)").style(.callout, Theme.secondary)
@@ -174,6 +195,9 @@ struct IslandView: View {
     @Environment(\.dismiss) private var dismiss
     var islandID: UUID
     @State private var selected: UUID?
+    @State private var zoom: CGFloat = 1
+    @GestureState private var pinch: CGFloat = 1
+    private var scale: CGFloat { min(max(zoom * pinch, 1), 2.2) }
 
     var body: some View {
         let island = store.island(islandID) ?? Island(name: "")
@@ -186,8 +210,12 @@ struct IslandView: View {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(island.name).style(.title)
-                        Text("\(people.count) people · \(thirsty) need water").style(.subhead, Theme.secondary)
+                        Text("\(people.count) people · \(thirsty == 0 ? "all watered" : "\(thirsty) need water")").style(.subhead, Theme.secondary)
                     }
+                    Spacer()
+                    ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
+                                zoomOut: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = max(1, zoom - 0.6) } },
+                                zoomIn: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(2.2, zoom + 0.6) } })
                 }
 
                 VStack(spacing: 8) {
@@ -208,11 +236,20 @@ struct IslandView: View {
                     IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
                         withAnimation(.snappy) { selected = selected == id ? nil : id }
                     }
+                    .scaleEffect(scale)
+                    .frame(height: 260 * scale)
+                    .zIndex(-1)
                     Legend()
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity)
                 .background(Theme.mapWater, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .updating($pinch) { value, state, _ in state = value.magnification }
+                        .onEnded { value in withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(max(zoom * value.magnification, 1), 2.2) } }
+                )
 
                 HStack(spacing: 12) {
                     stat("\(chatsThisTerm(people))", "chats this term")

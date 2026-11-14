@@ -117,12 +117,14 @@ struct IslandTile: View {
     var width: CGFloat = 170
     var selected: UUID?
     var onTap: ((UUID) -> Void)?
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var n: Int { max(2, Int(Double(trees.count).squareRoot().rounded(.up))) }
     private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
     private var b: CGFloat { a * 0.5 }                      // half a cell, down
     private let thickness: CGFloat = 10
-    private var treeWidth: CGFloat { min(a * 1.5, 48) }
+    private var treeWidth: CGFloat { min(a * 1.5, 64) }
     private var headroom: CGFloat { treeWidth * 0.95 }
 
     private func centre(_ i: Int, _ j: Int) -> CGPoint {
@@ -166,11 +168,15 @@ struct IslandTile: View {
                 .buttonStyle(.plain)
                 .allowsHitTesting(onTap != nil)
                 .accessibilityLabel("\(tree.name), \(tree.health.title)")
+                // Trees grow out of the ground one after another when the island appears.
+                .scaleEffect(grown || reduceMotion ? 1 : 0.15, anchor: .bottom)
+                .animation(.spring(response: 0.5, dampingFraction: 0.68).delay(Double(index) * 0.045), value: grown)
                 .position(x: c.x, y: c.y - h / 2 + h * 0.06)
                 .zIndex(Double(i + j))
             }
         }
         .frame(width: width, height: headroom + width / 2 + thickness)
+        .onAppear { grown = true }
     }
 }
 
@@ -194,7 +200,7 @@ struct Chip: View {
             .padding(.horizontal, 16).frame(minHeight: 40)
             .background(selected ? tint : Theme.sunken, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -216,7 +222,43 @@ struct BigButton: View {
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Buttons give a little under the finger.
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Zoom out and zoom in, for people who would rather tap than pinch.
+struct ZoomControl: View {
+    var canZoomOut: Bool
+    var canZoomIn: Bool
+    var zoomOut: () -> Void
+    var zoomIn: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            button("minus", "Zoom out", canZoomOut, zoomOut)
+            button("plus", "Zoom in", canZoomIn, zoomIn)
+        }
+        .background(Theme.surface, in: Capsule())
+        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
+    }
+
+    private func button(_ symbol: String, _ label: String, _ enabled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 46, height: 44).opacity(enabled ? 1 : 0.3)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 }
 
@@ -244,6 +286,7 @@ struct HealthBar: View {
                 Capsule().fill(i < health.bars ? health.color : Theme.sunken).frame(height: 8)
             }
         }
+        .animation(.spring(duration: 0.6), value: health)
         .accessibilityElement()
         .accessibilityLabel("Health")
         .accessibilityValue(health.title)
