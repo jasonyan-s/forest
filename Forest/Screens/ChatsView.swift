@@ -40,6 +40,7 @@ struct ChatsView: View {
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 24)
             }
+            .tabBarSpace()
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes()
@@ -154,6 +155,7 @@ struct PathsView: View {
                 }
                 .padding(.horizontal, Theme.gutter)
             }
+            .tabBarSpace()
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes()

@@ -33,6 +33,8 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Paths | Placeholder list of who introduced whom; not designed yet |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 
+The Forest screen fits the whole forest on one screen: islands are sized and spread to fill the space between the search field and the legend, which stays pinned above the tab bar.
+
 Zoom: pinch the Forest map, or use the − and + beside search, to see three, two or one island across. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
 Not started: reconnect notifications, panning across one continuous island world, the Travel category page, dark mode.

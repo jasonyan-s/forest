@@ -59,7 +59,9 @@ struct RootView: View {
             case .plant: ForestView()
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The bar floats over the screens; each screen reserves room for it with tabBarSpace().
+        // (A safe-area inset set out here does not reach the views inside a NavigationStack.)
+        .overlay(alignment: .bottom) {
             if app.barHiders == 0 { TabBar() }
         }
         .ignoresSafeArea(.keyboard)
@@ -87,6 +89,11 @@ extension View {
     }
 
     func hidesTabBar() -> some View { modifier(HidesTabBar()) }
+
+    /// Keeps a screen's content, and anything pinned to its bottom, clear of the floating tab bar.
+    func tabBarSpace() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: TabBar.reserved) }
+    }
 }
 
 private struct HidesTabBar: ViewModifier {
@@ -99,6 +106,9 @@ private struct HidesTabBar: ViewModifier {
 // MARK: Tab bar
 
 struct TabBar: View {
+    /// Height the bar takes above the home indicator, including the clear strip for the raised Water button.
+    static let reserved: CGFloat = 100
+
     @Environment(ForestStore.self) private var store
     @Environment(AppState.self) private var app
 
@@ -116,8 +126,7 @@ struct TabBar: View {
         .background {
             Rectangle().fill(Theme.surface).shadow(color: .black.opacity(0.06), radius: 8, y: -2).ignoresSafeArea(edges: .bottom)
         }
-        // Clear space above the bar, so scrolled content stops short of the raised Water button and its badge.
-        .padding(.top, 30)
+        .frame(height: TabBar.reserved, alignment: .bottom)
     }
 
     private func item(_ tab: Tab, _ title: String, _ asset: String?, system: String? = nil) -> some View {
@@ -136,6 +145,7 @@ struct TabBar: View {
                     .foregroundStyle(active ? Theme.pine : Theme.secondary)
             }
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -164,6 +174,7 @@ struct TabBar: View {
                     .foregroundStyle(active ? Theme.water : Theme.secondary)
             }
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Water, \(count) need water")

@@ -255,6 +255,7 @@ struct ZoomControl: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 46, height: 44).opacity(enabled ? 1 : 0.3)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)

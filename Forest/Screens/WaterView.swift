@@ -13,6 +13,7 @@ struct WaterView: View {
             Group {
                 if !justAdded.isEmpty { onCalendar } else if store.needWater.isEmpty { allWatered } else { list }
             }
+            .tabBarSpace()
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes()

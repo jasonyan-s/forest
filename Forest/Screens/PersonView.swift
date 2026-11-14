@@ -275,6 +275,7 @@ struct LeafSheet: View {
                                     if !todo.due.isEmpty { Text(todo.due).style(.footnote, Theme.secondary) }
                                 }
                                 .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }

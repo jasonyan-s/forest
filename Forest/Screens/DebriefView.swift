@@ -284,6 +284,7 @@ struct ClosenessPicker: View {
                         Capsule().fill(on ? Theme.pine : .clear).frame(width: 22, height: 3)
                     }
                     .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

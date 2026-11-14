@@ -39,6 +39,7 @@ struct PlanAheadView: View {
                                     Spacer()
                                 }
                                 .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
