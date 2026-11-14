@@ -254,7 +254,7 @@ struct ZoomControl: View {
     private func button(_ symbol: String, _ label: String, _ enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                .frame(width: 46, height: 44).opacity(enabled ? 1 : 0.3)
+                .frame(width: 44, height: 36).opacity(enabled ? 1 : 0.3)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

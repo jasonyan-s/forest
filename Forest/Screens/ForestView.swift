@@ -62,6 +62,9 @@ struct ForestView: View {
                 }
             }
             .tabBarSpace()
+            // Tapping search brings up the keyboard; the world stays put behind it instead of shrinking
+            // to fit the space that is left. Once there are results, the list does make room for the keyboard.
+            .ignoresSafeArea(.keyboard, edges: searching ? [] : .bottom)
             .background(Theme.mapGround)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes(zoom: zoomSpace)
@@ -118,8 +121,8 @@ struct ForestView: View {
                     .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 14).frame(minHeight: 44)
-        .card(radius: 14)
+        .padding(.horizontal, 12).frame(minHeight: 36)
+        .card(radius: 12)
     }
 
     private var matches: [(person: Person, line: String)] {

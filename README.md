@@ -39,7 +39,7 @@ Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to
 
 Not started: reconnect notifications, the Travel category page, dark mode.
 
-Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 44 pt tall.
+Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 36 pt tall.
 
 ## Apple Intelligence
 
