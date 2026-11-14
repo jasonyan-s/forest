@@ -1,0 +1,13 @@
+# Secrets: never commit
+*.env
+.env*
+
+# Build output
+build/
+DerivedData/
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+
+.DS_Store

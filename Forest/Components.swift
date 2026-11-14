@@ -1,0 +1,285 @@
+import SwiftUI
+
+// MARK: Tree
+
+/// A tree drawn from data. Geometry follows the Tree component in the Figma file (48 × 56 units).
+struct TreeView: View {
+    var health: Health
+    var width: CGFloat = 48
+    /// The big tree on a person's page keeps its full canopy when thirsty.
+    var hero = false
+
+    var body: some View {
+        Canvas { ctx, size in
+            let s = size.width / 48
+            ctx.scaleBy(x: s, y: s)
+            draw(in: &ctx)
+        }
+        .frame(width: width, height: width * 56 / 48)
+        .accessibilityLabel("\(health.title) tree")
+    }
+
+    private func draw(in ctx: inout GraphicsContext) {
+        func ellipse(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2))
+        }
+        func fallen(_ points: [(CGFloat, CGFloat, Color)]) {
+            for (x, y, color) in points { ctx.fill(ellipse(x, y, 2.6, 1.2), with: .color(color)) }
+        }
+
+        if health == .sapling {
+            ctx.stroke(ellipse(24, 53, 10, 2.6), with: .color(Theme.secondary), style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 2.5]))
+            var stem = Path(); stem.move(to: CGPoint(x: 24, y: 53)); stem.addLine(to: CGPoint(x: 24, y: 40))
+            ctx.stroke(stem, with: .color(Theme.healthy), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            var left = Path()
+            left.move(to: CGPoint(x: 24, y: 44))
+            left.addCurve(to: CGPoint(x: 16.5, y: 37.5), control1: CGPoint(x: 20, y: 44), control2: CGPoint(x: 16.5, y: 41))
+            left.addCurve(to: CGPoint(x: 24, y: 44), control1: CGPoint(x: 20.5, y: 37.5), control2: CGPoint(x: 24, y: 40))
+            ctx.fill(left, with: .color(Theme.healthyLight))
+            var right = Path()
+            right.move(to: CGPoint(x: 24, y: 41.5))
+            right.addCurve(to: CGPoint(x: 31.5, y: 35), control1: CGPoint(x: 28, y: 41.5), control2: CGPoint(x: 31.5, y: 38.5))
+            right.addCurve(to: CGPoint(x: 24, y: 41.5), control1: CGPoint(x: 27.5, y: 35), control2: CGPoint(x: 24, y: 37.5))
+            ctx.fill(right, with: .color(Theme.healthy))
+            return
+        }
+
+        ctx.fill(ellipse(24, 53, 13, 2.6), with: .color(Theme.ink.opacity(0.14)))
+
+        if health == .withering {
+            var b = Path()
+            let segments: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                (24, 53, 24, 30), (24, 41, 15.5, 32), (15.5, 32, 12.5, 26.5), (15.5, 32, 10.5, 31.5),
+                (24, 36, 32.5, 27), (32.5, 27, 34.5, 21), (32.5, 27, 38, 26), (24, 30.5, 22, 20), (22, 20, 19, 15), (22, 20, 26, 15.5),
+            ]
+            for (x1, y1, x2, y2) in segments { b.move(to: CGPoint(x: x1, y: y1)); b.addLine(to: CGPoint(x: x2, y: y2)) }
+            ctx.stroke(b, with: .color(Theme.trunk), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+            fallen([(35, 20, Theme.thirsty), (12.5, 52.4, Theme.withering), (17.5, 54, Theme.thirsty),
+                    (30.5, 54.2, Theme.withering), (35.5, 52.2, Theme.thirsty), (39.5, 53.8, Theme.withering)])
+            return
+        }
+
+        var trunk = Path()
+        trunk.move(to: CGPoint(x: 22.4, y: 53)); trunk.addLine(to: CGPoint(x: 22.6, y: 34))
+        trunk.addQuadCurve(to: CGPoint(x: 25.4, y: 34), control: CGPoint(x: 24, y: 31.5))
+        trunk.addLine(to: CGPoint(x: 25.6, y: 53)); trunk.closeSubpath()
+        ctx.fill(trunk, with: .color(Theme.trunk))
+
+        if health == .healthy || hero {
+            let c: [CGFloat] = [24, 4, 31, 4, 35, 9, 35, 14, 40, 15, 43, 20, 42, 26, 41, 32, 36, 36, 30, 35, 28, 38, 20, 38, 18, 35,
+                                12, 36, 7, 32, 6, 26, 5, 20, 8, 15, 13, 14, 13, 9, 17, 4, 24, 4]
+            ctx.fill(blob(c), with: .color(health.color))
+            let highlight = health == .healthy ? Theme.healthyLight : Theme.surface.opacity(0.28)
+            ctx.fill(ellipse(19, 14, 7, 5), with: .color(highlight))
+            ctx.fill(ellipse(33, 24, 4, 3), with: .color(highlight))
+        } else {
+            let c: [CGFloat] = [24, 15, 29.5, 15, 32.5, 18, 32.5, 21.5, 36.5, 22.5, 38.5, 26.5, 37, 31.5, 36, 35, 33.5, 36.5, 31, 35.5,
+                                30, 39, 26.5, 39.5, 25, 37, 23.5, 39.5, 20, 39, 19, 36, 16.5, 37.5, 13, 36.5, 12, 33,
+                                9.5, 33.5, 8.5, 30, 10.5, 27, 9.8, 23.5, 12, 21.5, 15.5, 21, 15.5, 17.5, 18.5, 15, 24, 15]
+            ctx.fill(blob(c), with: .color(Theme.thirsty))
+        }
+        if health == .thirsty {
+            fallen([(9, 44, Theme.thirsty), (39.5, 47.5, Theme.thirsty), (33, 52.6, Theme.thirsty)])
+        }
+    }
+
+    /// A closed shape from a start point followed by cubic segments (c1, c2, end), as flat x, y pairs.
+    private func blob(_ v: [CGFloat]) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: v[0], y: v[1]))
+        var i = 2
+        while i + 5 < v.count {
+            p.addCurve(to: CGPoint(x: v[i + 4], y: v[i + 5]), control1: CGPoint(x: v[i], y: v[i + 1]), control2: CGPoint(x: v[i + 2], y: v[i + 3]))
+            i += 6
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+// MARK: Leaf
+
+struct LeafIcon: View {
+    var category: LeafCategory
+    var size: CGFloat = 18
+
+    var body: some View {
+        Image(category.asset).resizable().scaledToFit().frame(width: size, height: size)
+            .accessibilityLabel("\(category.title) leaf")
+    }
+}
+
+// MARK: Island
+
+/// An isometric square island with one tree per person. Trees are buttons.
+struct IslandTile: View {
+    var trees: [(id: UUID, health: Health, name: String)]
+    var width: CGFloat = 170
+    var selected: UUID?
+    var onTap: ((UUID) -> Void)?
+
+    private var n: Int { max(2, Int(Double(trees.count).squareRoot().rounded(.up))) }
+    private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
+    private var b: CGFloat { a * 0.5 }                      // half a cell, down
+    private let thickness: CGFloat = 10
+    private var treeWidth: CGFloat { min(a * 1.5, 48) }
+    private var headroom: CGFloat { treeWidth * 0.95 }
+
+    private func centre(_ i: Int, _ j: Int) -> CGPoint {
+        CGPoint(x: width / 2 + CGFloat(i - j) * a, y: headroom + CGFloat(i + j + 1) * b)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Canvas { ctx, _ in
+                let top = CGPoint(x: width / 2, y: headroom), right = CGPoint(x: width, y: headroom + width / 4)
+                let bottom = CGPoint(x: width / 2, y: headroom + width / 2), left = CGPoint(x: 0, y: headroom + width / 4)
+                func quad(_ pts: [CGPoint]) -> Path { var p = Path(); p.addLines(pts); p.closeSubpath(); return p }
+                func down(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: p.y + thickness) }
+                ctx.fill(quad([left, bottom, down(bottom), down(left)]), with: .color(Theme.shore))
+                ctx.fill(quad([bottom, right, down(right), down(bottom)]), with: .color(Theme.shore.opacity(0.75)))
+                ctx.fill(quad([top, right, bottom, left]), with: .color(Theme.meadow))
+                var grid = Path()
+                for k in 1..<n {
+                    let t = CGFloat(k) / CGFloat(n)
+                    grid.move(to: CGPoint(x: top.x + (right.x - top.x) * t, y: top.y + (right.y - top.y) * t))
+                    grid.addLine(to: CGPoint(x: left.x + (bottom.x - left.x) * t, y: left.y + (bottom.y - left.y) * t))
+                    grid.move(to: CGPoint(x: top.x + (left.x - top.x) * t, y: top.y + (left.y - top.y) * t))
+                    grid.addLine(to: CGPoint(x: right.x + (bottom.x - right.x) * t, y: right.y + (bottom.y - right.y) * t))
+                }
+                ctx.stroke(grid, with: .color(Theme.shore.opacity(0.5)), lineWidth: 1)
+            }
+            .frame(width: width, height: headroom + width / 2 + thickness)
+
+            ForEach(Array(trees.enumerated()), id: \.element.id) { index, tree in
+                let i = index % n, j = index / n
+                let c = centre(i, j)
+                let h = treeWidth * 56 / 48
+                Button { onTap?(tree.id) } label: {
+                    TreeView(health: tree.health, width: treeWidth)
+                        .background(alignment: .bottom) {
+                            if selected == tree.id {
+                                Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: treeWidth * 0.8, height: treeWidth * 0.3).offset(y: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(onTap != nil)
+                .accessibilityLabel("\(tree.name), \(tree.health.title)")
+                .position(x: c.x, y: c.y - h / 2 + h * 0.06)
+                .zIndex(Double(i + j))
+            }
+        }
+        .frame(width: width, height: headroom + width / 2 + thickness)
+    }
+}
+
+// MARK: Small pieces
+
+struct Chip: View {
+    var title: String
+    var selected = false
+    var tint: Color = Theme.pine
+    var leading: AnyView?
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
+                if let leading { leading }
+                Text(title).font(TextStyle.callout.font)
+            }
+            .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
+            .padding(.horizontal, 16).frame(minHeight: 40)
+            .background(selected ? tint : Theme.sunken, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The wide button pinned to the bottom of a screen.
+struct BigButton: View {
+    var title: String
+    var tint: Color = Theme.pine
+    var icon: String?
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon { Image(icon).renderingMode(.template) }
+                Text(title).font(TextStyle.headline.font)
+            }
+            .foregroundStyle(Theme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct CircleIconButton: View {
+    var systemName: String
+    var label: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 44, height: 44).background(Theme.sunken, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct HealthBar: View {
+    var health: Health
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<5, id: \.self) { i in
+                Capsule().fill(i < health.bars ? health.color : Theme.sunken).frame(height: 8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Health")
+        .accessibilityValue(health.title)
+    }
+}
+
+struct SectionTitle: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).style(.headline).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A person row used on Water, Chats and island lists: tree, name, a line of detail.
+struct PersonRowLabel<Detail: View>: View {
+    var person: Person
+    var health: Health
+    @ViewBuilder var detail: Detail
+
+    var body: some View {
+        HStack(spacing: 12) {
+            TreeView(health: health, width: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(person.name).style(.headline)
+                detail
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+extension Date {
+    /// "Tue, Nov 17" for this year's dates, "Nov 4" style for older ones is fine too.
+    var shortDay: String { formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+    var monthDay: String { formatted(.dateTime.month(.abbreviated).day()) }
+    var clock: String { formatted(date: .omitted, time: .shortened) }
+}

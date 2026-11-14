@@ -1,0 +1,153 @@
+import SwiftUI
+import UIKit
+
+// Design tokens, copied from the "Forest tokens" and "Forest scale" variable collections
+// in the hi-fi Figma file. Never inline a hex value in a view: add it here first.
+
+enum Theme {
+    // MARK: Colour (light | dark, as in Figma)
+    static let paper        = Color(light: 0xF5F1E8, dark: 0x121915)
+    static let surface      = Color(light: 0xFFFDF8, dark: 0x1B2420)
+    static let sunken       = Color(light: 0xECE6D9, dark: 0x222D27)
+    static let ink          = Color(light: 0x1E2B24, dark: 0xEEE9DD)
+    static let secondary    = Color(light: 0x55625A, dark: 0xA7B2AA)
+    static let onAccent     = Color(light: 0xFFFFFF, dark: 0x0E1712)
+    static let hairline     = Color(light: 0xDDD5C4, dark: 0x2E3933)
+
+    static let pine         = Color(light: 0x2C5A43, dark: 0x8DC4A1)
+    static let pineTint     = Color(light: 0xE1EAE0, dark: 0x1F3329)
+    static let water        = Color(light: 0x2B6A99, dark: 0x86B8E0)
+    static let waterTint    = Color(light: 0xDDE9F3, dark: 0x1C2D3B)
+    static let record       = Color(light: 0xC7402D, dark: 0xE2604B)
+
+    static let mapWater     = Color(light: 0xD3E0DB, dark: 0x17242A)
+    static let mapWaterDeep = Color(light: 0xBCCFC9, dark: 0x122027)
+    static let meadow       = Color(light: 0xE6E8CF, dark: 0x26301F)
+    static let shore        = Color(light: 0xD9CBA6, dark: 0x3A3826)
+
+    static let healthy      = Color(light: 0x4E8A4A, dark: 0x6FB06A)
+    static let healthyLight = Color(light: 0x78AE6A, dark: 0x8FCB86)
+    static let thirsty      = Color(light: 0xD69B36, dark: 0xE3B25C)
+    static let withering    = Color(light: 0x8F5E43, dark: 0xB9876A)
+    static let trunk        = Color(light: 0x6B4E3A, dark: 0x9A7A62)
+
+    // MARK: Scale
+    static let gutter: CGFloat = 16
+    enum Space { static let s4: CGFloat = 4, s8: CGFloat = 8, s12: CGFloat = 12, s16: CGFloat = 16, s20: CGFloat = 20, s24: CGFloat = 24, s32: CGFloat = 32 }
+    enum Radius { static let r8: CGFloat = 8, r12: CGFloat = 12, r16: CGFloat = 16, r24: CGFloat = 24 }
+}
+
+// MARK: Type
+
+/// The eleven text styles from the Figma file. Display styles are Fraunces, UI styles are
+/// Instrument Sans. Until the font files are bundled, each falls back to the matching system
+/// text style (New York serif for display), so Dynamic Type works either way.
+enum TextStyle: CaseIterable {
+    case largeTitle, title, name, number, quote
+    case headline, body, callout, subhead, footnote, caption
+
+    var label: String {
+        switch self {
+        case .largeTitle: "Display / Large title"
+        case .title: "Display / Title"
+        case .name: "Display / Name"
+        case .number: "Display / Number"
+        case .quote: "Display / Quote"
+        case .headline: "UI / Headline"
+        case .body: "UI / Body"
+        case .callout: "UI / Callout"
+        case .subhead: "UI / Subhead"
+        case .footnote: "UI / Footnote"
+        case .caption: "UI / Caption"
+        }
+    }
+
+    var size: CGFloat {
+        switch self {
+        case .largeTitle: 34
+        case .title: 24
+        case .name: 20
+        case .number: 26
+        case .quote: 17
+        case .headline: 17
+        case .body: 16
+        case .callout: 15
+        case .subhead: 14
+        case .footnote: 13
+        case .caption: 11
+        }
+    }
+
+    private var isDisplay: Bool {
+        switch self {
+        case .largeTitle, .title, .name, .number, .quote: true
+        default: false
+        }
+    }
+
+    private var weight: Font.Weight {
+        switch self {
+        case .largeTitle, .title, .name, .number, .headline: .semibold
+        case .callout, .footnote, .caption: .medium
+        case .quote, .body, .subhead: .regular
+        }
+    }
+
+    private var relativeTo: Font.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title2
+        case .name: .title3
+        case .number: .title
+        case .quote, .headline: .headline
+        case .body: .body
+        case .callout: .callout
+        case .subhead: .subheadline
+        case .footnote: .footnote
+        case .caption: .caption2
+        }
+    }
+
+    /// PostScript names to try, in order. Static Google Fonts files use these.
+    private var fontNames: [String] {
+        switch self {
+        case .largeTitle, .title, .name, .number: ["Fraunces-SemiBold", "Fraunces72pt-SemiBold", "Fraunces9pt-SemiBold"]
+        case .quote: ["Fraunces-Italic", "Fraunces72pt-Italic", "Fraunces9pt-Italic"]
+        case .headline: ["InstrumentSans-SemiBold"]
+        case .callout, .footnote, .caption: ["InstrumentSans-Medium"]
+        case .body, .subhead: ["InstrumentSans-Regular"]
+        }
+    }
+
+    var font: Font {
+        if let name = fontNames.first(where: { UIFont(name: $0, size: size) != nil }) {
+            return .custom(name, size: size, relativeTo: relativeTo)
+        }
+        let base = Font.system(relativeTo, design: isDisplay ? .serif : .default).weight(weight)
+        return self == .quote ? base.italic() : base
+    }
+
+    var usesBundledFont: Bool { fontNames.contains { UIFont(name: $0, size: size) != nil } }
+}
+
+extension View {
+    func style(_ style: TextStyle, _ color: Color = Theme.ink) -> some View {
+        font(style.font).foregroundStyle(color)
+    }
+
+    /// A card: surface fill and a soft shadow. No borders anywhere in this app.
+    func card(radius: CGFloat = 20, fill: Color = Theme.surface) -> some View {
+        background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
+    init(light: UInt32, dark: UInt32) {
+        self.init(UIColor { $0.userInterfaceStyle == .dark ? UIColor(Color(hex: dark)) : UIColor(Color(hex: light)) })
+    }
+}

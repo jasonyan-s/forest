@@ -1,0 +1,323 @@
+import SwiftUI
+
+// 04 · Debrief: say how it went, the phone sorts it, you fix anything, the tree grows a leaf.
+// 04 ready → 04r recording → 04s sorting → 04b sorted.
+
+struct DebriefView: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var target: DebriefTarget
+
+    private enum Phase { case ready, recording, typing, sorting, sorted }
+    @State private var phase: Phase = .ready
+    @State private var recorder = SpeechRecorder()
+    @State private var transcript = ""
+    @State private var result = DebriefResult(advice: "", category: .life, topic: "", nextSteps: [], topics: [])
+    @State private var keptTopics: Set<String> = []
+    @State private var closeness: Closeness = .knowABit
+    @State private var cadence = 28
+    @FocusState private var typing: Bool
+
+    private var person: Person? { store.person(target.personID) }
+    private var chat: Chat? { store.chats.first { $0.id == target.chatID } }
+
+    var body: some View {
+        Group {
+            if let person {
+                switch phase {
+                case .ready: ready(person)
+                case .recording: recording(person)
+                case .typing: typed(person)
+                case .sorting: sorting
+                case .sorted: sorted(person)
+                }
+            }
+        }
+        .background(Theme.paper)
+        .onAppear {
+            if let person { closeness = person.closeness; cadence = person.cadenceDays }
+        }
+        .onDisappear { recorder.stop() }
+    }
+
+    private func question(_ person: Person) -> String {
+        guard let chat else { return "How was your chat with \(person.firstName)?" }
+        return "How was \(chat.kind == "Met" ? "meeting" : chat.kind.lowercased()) with \(person.firstName)?"
+    }
+
+    private func topRow(_ leading: String, action: @escaping () -> Void) -> some View {
+        HStack {
+            Button(leading, action: action).font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine)
+                .frame(minHeight: 44)
+            Spacer()
+            if let chat {
+                Label("Just ended · \(chat.date.clock)", systemImage: "calendar").font(TextStyle.footnote.font).foregroundStyle(Theme.secondary)
+            }
+        }
+    }
+
+    private func heading(_ person: Person) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(question(person)).style(.largeTitle).fixedSize(horizontal: false, vertical: true)
+            if let place = chat?.place, !place.isEmpty { Text(place).style(.subhead, Theme.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: 04 · Ready
+
+    private func ready(_ person: Person) -> some View {
+        VStack(spacing: 16) {
+            topRow("Later") { dismiss() }
+            heading(person)
+            Spacer()
+            Button { startRecording() } label: {
+                Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: 112, height: 112).background(Theme.record, in: Circle())
+                    .shadow(color: Theme.record.opacity(0.3), radius: 16, y: 8)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Record")
+            Spacer()
+            Button("Type instead") { phase = .typing; typing = true }
+                .font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine).frame(minHeight: 44)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
+    }
+
+    private func startRecording() {
+        Task {
+            if await recorder.requestAccess() {
+                recorder.start()
+                phase = recorder.isRecording ? .recording : .typing
+            } else {
+                phase = .typing
+            }
+        }
+    }
+
+    // MARK: 04r · Recording
+
+    private func recording(_ person: Person) -> some View {
+        VStack(spacing: 16) {
+            topRow("Later") { dismiss() }
+            heading(person)
+            Spacer()
+            Button { stopRecording(person) } label: {
+                ZStack {
+                    Circle().fill(Theme.record.opacity(0.12)).frame(width: 176, height: 176)
+                    Circle().fill(Theme.record.opacity(0.2)).frame(width: 144, height: 144)
+                    Circle().fill(Theme.record).frame(width: 112, height: 112)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).frame(width: 34, height: 34)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop recording")
+            Text("Listening · \(clock(recorder.elapsed))").font(TextStyle.headline.font).foregroundStyle(Theme.record)
+                .monospacedDigit()
+            ScrollView {
+                Text(recorder.transcript.isEmpty ? " " : "“\(recorder.transcript)”").style(.quote).multilineTextAlignment(.center)
+            }
+            .frame(maxHeight: 130)
+            Spacer()
+            Button("Start over") { recorder.stop(); phase = .ready }
+                .font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine).frame(minHeight: 44)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
+        .onChange(of: recorder.isRecording) { _, on in
+            // The recorder stopped itself (three-minute limit or an error).
+            if !on, phase == .recording { stopRecording(person) }
+        }
+    }
+
+    private func stopRecording(_ person: Person) {
+        recorder.stop()
+        transcript = recorder.transcript
+        if transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            phase = .typing; typing = true
+        } else {
+            sort(person)
+        }
+    }
+
+    private func clock(_ t: TimeInterval) -> String {
+        String(format: "%d:%02d", Int(t) / 60, Int(t) % 60)
+    }
+
+    // MARK: Type instead
+
+    private func typed(_ person: Person) -> some View {
+        VStack(spacing: 16) {
+            topRow("Later") { dismiss() }
+            heading(person)
+            TextEditor(text: $transcript)
+                .focused($typing)
+                .font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                .scrollContentBackground(.hidden)
+                .padding(12)
+                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityLabel("What you talked about")
+            BigButton(title: "Sort it") { typing = false; sort(person) }
+                .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.4 : 1)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
+    }
+
+    // MARK: 04s · Sorting
+
+    private var sorting: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            ProgressView().controlSize(.large).tint(Theme.pine)
+            Text("Sorting what you said…").style(.headline)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func sort(_ person: Person) {
+        phase = .sorting
+        Task {
+            let sortedResult = await ForestAI.sortDebrief(transcript, about: person)
+            result = sortedResult
+            keptTopics = Set(sortedResult.topics)
+            withAnimation { phase = .sorted }
+        }
+    }
+
+    // MARK: 04b · Sorted
+
+    private func sorted(_ person: Person) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                topRow("Start over") { transcript = ""; phase = .ready }
+                Text(chat.map { "\($0.kind) with \(person.firstName)" } ?? "Chat with \(person.firstName)").style(.largeTitle)
+
+                SectionTitle("Advice")
+                VStack(alignment: .leading, spacing: 10) {
+                    Menu {
+                        Picker("Category", selection: $result.category) {
+                            ForEach(LeafCategory.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            LeafIcon(category: result.category, size: 18)
+                            Text("New leaf · \(result.category.title)").style(.footnote, Theme.secondary)
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.secondary)
+                        }
+                        .frame(minHeight: 32)
+                    }
+                    TextField("Topic", text: $result.topic).font(TextStyle.headline.font).foregroundStyle(Theme.ink)
+                    TextField("What they said", text: $result.advice, axis: .vertical).font(TextStyle.quote.font).foregroundStyle(Theme.ink)
+                }
+                .padding(16).card()
+
+                if !result.nextSteps.isEmpty {
+                    SectionTitle("Next steps")
+                    ForEach($result.nextSteps) { $step in
+                        HStack(spacing: 12) {
+                            Image(systemName: "circle").font(.system(size: 22)).foregroundStyle(Theme.secondary)
+                            TextField("Next step", text: $step.text, axis: .vertical).font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                            if !step.due.isEmpty { Text(step.due).style(.footnote, Theme.secondary) }
+                            Button { result.nextSteps.removeAll { $0.id == step.id } } label: {
+                                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
+                                    .frame(width: 32, height: 44)
+                            }
+                            .accessibilityLabel("Remove next step")
+                        }
+                    }
+                }
+
+                if !result.topics.isEmpty {
+                    SectionTitle("Topics")
+                    FlowLayout(spacing: 8) {
+                        ForEach(result.topics, id: \.self) { topic in
+                            Chip(title: topic, selected: keptTopics.contains(topic)) {
+                                if keptTopics.contains(topic) { keptTopics.remove(topic) } else { keptTopics.insert(topic) }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle("How close are you now?")
+                ClosenessPicker(selection: $closeness)
+
+                HStack {
+                    SectionTitle("Water again in")
+                    Text("Next nudge \(Date().addingTimeInterval(Double(cadence) * 86_400).monthDay)").style(.footnote, Theme.secondary).fixedSize()
+                }
+                Picker("Water again in", selection: $cadence) {
+                    Text("2 weeks").tag(14)
+                    Text("1 month").tag(28)
+                    Text("3 months").tag(90)
+                }
+                .pickerStyle(.segmented)
+            }
+            .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            BigButton(title: "Save & grow \(person.firstName)'s tree") {
+                var final = result
+                final.topics = result.topics.filter(keptTopics.contains)
+                store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: final, closeness: closeness, cadenceDays: cadence)
+                dismiss()
+            }
+            .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
+        }
+    }
+}
+
+/// Five steps from "Just met" to "Mentor", shown as a tree that fills out.
+struct ClosenessPicker: View {
+    @Binding var selection: Closeness
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(Closeness.allCases) { level in
+                let on = selection == level
+                Button { selection = level } label: {
+                    VStack(spacing: 6) {
+                        TreeView(health: .healthy, width: 26 + CGFloat(level.rawValue) * 4).opacity(on ? 1 : 0.4)
+                        Text(level.title).font(TextStyle.caption.font.weight(on ? .semibold : .medium)).foregroundStyle(Theme.ink)
+                        Capsule().fill(on ? Theme.pine : .clear).frame(width: 22, height: 3)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Lays chips out in rows, wrapping when a row is full.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: proposal.width ?? rows.width, height: rows.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(subviews, width: bounds.width)
+        for (index, origin) in rows.origins.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> (origins: [CGPoint], width: CGFloat, height: CGFloat) {
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            origins.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (origins, widest, y + rowHeight)
+    }
+}
