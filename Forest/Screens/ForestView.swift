@@ -226,6 +226,13 @@ struct IslandView: View {
                 }
 
                 VStack(spacing: 8) {
+                    IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
+                        withAnimation(.snappy) { selected = selected == id ? nil : id }
+                    }
+                    .scaleEffect(scale)
+                    .frame(height: 260 * scale)
+                    .zIndex(-1)
+                    // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {
                             HStack {
@@ -239,13 +246,8 @@ struct IslandView: View {
                             .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                         }
                         .buttonStyle(.plain)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
-                    IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
-                        withAnimation(.snappy) { selected = selected == id ? nil : id }
-                    }
-                    .scaleEffect(scale)
-                    .frame(height: 260 * scale)
-                    .zIndex(-1)
                     Legend()
                 }
                 .padding(14)
