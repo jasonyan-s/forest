@@ -19,19 +19,29 @@ struct ForestView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     HStack(spacing: 10) {
                         searchField
                         if query.isEmpty {
                             ZoomControl(canZoomOut: mapScale > 1.01, canZoomIn: mapScale < ForestMap.maxScale - 0.01,
-                                        zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = max(1, mapScale / 1.6) } },
-                                        zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = min(ForestMap.maxScale, mapScale * 1.6) } })
+                                        zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale > 1.7 ? 1.6 : 1 } },
+                                        zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale < 1.5 ? 1.6 : ForestMap.maxScale } })
                         }
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
+                .padding(.bottom, 8)
+                // The title and search float over the world. Islands that drift up here fade into the water.
+                .background {
+                    LinearGradient(stops: [.init(color: Theme.mapWater, location: 0), .init(color: Theme.mapWater, location: 0.8),
+                                           .init(color: Theme.mapWater.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.bottom, -30)
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+                }
+                .zIndex(1)
 
                 if searching {
                     ScrollView { results.padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
@@ -41,7 +51,15 @@ struct ForestView: View {
             }
             // The legend stays put above the tab bar instead of scrolling under it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !searching { Legend().padding(.bottom, 4) }
+                if !searching {
+                    Legend().padding(.bottom, 4).frame(maxWidth: .infinity)
+                        .background {
+                            LinearGradient(stops: [.init(color: Theme.mapWater.opacity(0), location: 0), .init(color: Theme.mapWater, location: 0.2),
+                                                   .init(color: Theme.mapWater, location: 1)], startPoint: .top, endPoint: .bottom)
+                                .padding(.top, -30).padding(.bottom, -TabBar.reserved)
+                                .allowsHitTesting(false)
+                        }
+                }
             }
             .tabBarSpace()
             .background(Theme.mapWater)
