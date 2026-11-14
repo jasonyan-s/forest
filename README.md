@@ -33,11 +33,11 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Paths | Placeholder list of who introduced whom; not designed yet |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 
-The Forest screen fits the whole forest on one screen: islands are sized and spread to fill the space between the search field and the legend, which stays pinned above the tab bar.
+The Forest screen is a world, not a grid: islands sit in two loose, zigzagging columns, each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
 
-Zoom: pinch the Forest map, or use the − and + beside search, to see three, two or one island across. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
+Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.6×; drag to pan when zoomed in. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
-Not started: reconnect notifications, panning across one continuous island world, the Travel category page, dark mode.
+Not started: reconnect notifications, the Travel category page, dark mode.
 
 Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 44 pt tall.
 
@@ -60,7 +60,7 @@ The model needs an iPhone with Apple Intelligence switched on (iPhone 15 Pro or 
 | `Models.swift`, `Store.swift`, `SampleData.swift` | Data, the health (withering) model, JSON persistence, sample data |
 | `Components.swift` | The tree and island drawing, chips, buttons |
 | `ForestApp.swift` | App entry, tab bar, navigation routes |
-| `Screens/` | One file per screen |
+| `Screens/` | One file per screen; `ForestMap.swift` is the pan-and-zoom island world |
 | `AI/` | Apple Intelligence calls and the rules fallback |
 | `SpeechRecorder.swift` | Voice recording and live transcription |
 | `Assets.xcassets` | Leaf shapes and the four custom icons |

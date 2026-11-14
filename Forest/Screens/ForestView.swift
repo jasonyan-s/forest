@@ -11,77 +11,37 @@ struct ForestView: View {
     @State private var showingHello = false
     @Namespace private var zoomSpace
 
-    // Zoom: three resting levels (three, two or one island across), or anything between by pinching.
-    private let levels: [CGFloat] = [0.6, 1, 2]
-    @State private var zoom: CGFloat = 1
-    @GestureState private var pinch: CGFloat = 1
+    // The map's zoom and pan live here so the − and + beside search can drive them.
+    @State private var mapScale: CGFloat = 1
+    @State private var mapOffset: CGSize = .zero
 
-    /// Columns, island width and row gap for the current zoom. At 1× the islands are sized and spread
-    /// so the whole forest fills the screen from the search field down to the legend, with no scrolling.
-    private func layout(in size: CGSize) -> (columns: Int, tile: CGFloat, spacing: CGFloat) {
-        let z = zoom * pinch
-        let columns = z < 0.8 ? 3 : (z > 1.5 ? 1 : 2)
-        let inner = size.width - Theme.gutter * 2
-        let columnWidth = (inner - CGFloat(columns - 1) * 12) / CGFloat(columns)
-        let rows = CGFloat((store.islands.count + 2) / 2)      // islands plus the "New island" cell, two across
-        let available = size.height - 170                       // title, search row and the gaps around them
-        // A row is about 0.86 × the island width (trees and slab) plus 36 pt (slab edge and name label).
-        let fit = ((available - (rows - 1) * 12) / rows - 36) / 0.86
-        let base = min(max(fit, 90), (inner - 12) / 2 - 10)
-        let tile = min(max(base * z, 70), columnWidth - 10)
-        let spare = available - rows * (0.86 * tile + 36)
-        let spacing = columns == 2 ? min(max(spare / max(rows - 1, 1), 12), 48) : 16
-        return (columns, tile, spacing)
-    }
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         NavigationStack {
-            GeometryReader { geo in
-                let fit = layout(in: geo.size)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header
-                        HStack(spacing: 10) {
-                            searchField
-                            if query.isEmpty {
-                                ZoomControl(canZoomOut: zoom > levels[0] + 0.01, canZoomIn: zoom < levels[2] - 0.01,
-                                            zoomOut: { zoom = levels.last { $0 < zoom - 0.01 } ?? levels[0] },
-                                            zoomIn: { zoom = levels.first { $0 > zoom + 0.01 } ?? levels[2] })
-                            }
-                        }
-                        if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: fit.columns), spacing: fit.spacing) {
-                                ForEach(store.islands) { island in
-                                    NavigationLink(value: Route.island(island.id)) {
-                                        IslandCell(island: island, width: fit.tile).matchedTransitionSource(id: island.id, in: zoomSpace)
-                                    }
-                                    .buttonStyle(PressStyle())
-                                }
-                                Button { islandName = ""; namingIsland = true } label: {
-                                    Label("New island", systemImage: "plus").font(TextStyle.callout.font).foregroundStyle(Theme.pine)
-                                        .lineLimit(1).fixedSize()
-                                        .padding(.horizontal, 14).frame(minHeight: 40).background(Theme.surface, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .animation(.spring(response: 0.45, dampingFraction: 0.82), value: zoom)
-                            .simultaneousGesture(
-                                MagnifyGesture()
-                                    .updating($pinch) { value, state, _ in state = value.magnification }
-                                    .onEnded { value in zoom = min(max(zoom * value.magnification, levels[0]), levels[2]) }
-                            )
-                        } else {
-                            results
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    HStack(spacing: 10) {
+                        searchField
+                        if query.isEmpty {
+                            ZoomControl(canZoomOut: mapScale > 1.01, canZoomIn: mapScale < ForestMap.maxScale - 0.01,
+                                        zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = max(1, mapScale / 1.6) } },
+                                        zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = min(ForestMap.maxScale, mapScale * 1.6) } })
                         }
                     }
-                    .padding(.horizontal, Theme.gutter)
-                    .padding(.bottom, 12)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .padding(.horizontal, Theme.gutter)
+
+                if searching {
+                    ScrollView { results.padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
+                } else {
+                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { islandName = ""; namingIsland = true }
+                }
             }
             // The legend stays put above the tab bar instead of scrolling under it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if query.trimmingCharacters(in: .whitespaces).isEmpty { Legend().padding(.bottom, 4) }
+                if !searching { Legend().padding(.bottom, 4) }
             }
             .tabBarSpace()
             .background(Theme.mapWater)
@@ -177,7 +137,7 @@ struct ForestView: View {
     }
 }
 
-private struct IslandCell: View {
+struct IslandCell: View {
     @Environment(ForestStore.self) private var store
     var island: Island
     var width: CGFloat = 150

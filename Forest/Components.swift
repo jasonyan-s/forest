@@ -124,7 +124,7 @@ struct IslandTile: View {
     private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
     private var b: CGFloat { a * 0.5 }                      // half a cell, down
     private let thickness: CGFloat = 10
-    private var treeWidth: CGFloat { min(a * 1.5, 64) }
+    private var treeWidth: CGFloat { min(a * 1.5, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
 
     private func centre(_ i: Int, _ j: Int) -> CGPoint {
