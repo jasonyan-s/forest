@@ -35,7 +35,7 @@ struct ForestMap: View {
                     let slot = slots[index]
                     let width = slot.width * live
                     ZStack {
-                        Ellipse().fill(Theme.mapWaterDeep.opacity(0.55))
+                        Ellipse().fill(Theme.mapShade.opacity(0.55))
                             .frame(width: width * 0.78, height: width * 0.15)
                             .offset(y: width * 0.25)
                         NavigationLink(value: Route.island(island.id)) {
@@ -87,7 +87,7 @@ struct ForestMap: View {
             .onChange(of: scale) { old, next in
                 if scaleSetByPinch { scaleSetByPinch = false; return }
                 // The − and + buttons changed the scale. Zooming in lands on the island nearest the
-                // middle of the view, so you never zoom into open water; zooming out keeps the view in bounds.
+                // middle of the view, so you never zoom into empty ground; zooming out keeps the view in bounds.
                 if next > old, let nearest = nearestSlot(slots, at: old, in: size) {
                     let cx = size.width / 2, cy = size.height / 2, spread = spread(next)
                     offset = clamped(CGSize(width: -(nearest.centre.x - cx) * spread, height: -(nearest.centre.y - cy) * spread), at: next, in: size)
@@ -127,7 +127,7 @@ struct ForestMap: View {
     }
 
     /// How far apart islands move as you zoom. Less than the zoom itself, so islands grow
-    /// faster than the water between them and a zoomed view stays full.
+    /// faster than the space between them and a zoomed view stays full.
     private func spread(_ scale: CGFloat) -> CGFloat { 1 + (scale - 1) * 0.6 }
 
     /// A 1× point moved to where it shows at the current zoom and pan (zooming about the centre).
@@ -143,7 +143,7 @@ struct ForestMap: View {
         return slots.dropLast().min { hypot($0.centre.x - middle.x, $0.centre.y - middle.y) < hypot($1.centre.x - middle.x, $1.centre.y - middle.y) }
     }
 
-    /// Stops the pan once the outermost islands are fully in view, with a little water to spare.
+    /// Stops the pan once the outermost islands are fully in view, with a little room to spare.
     private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {
         guard scale > 1.001 else { return .zero }
         let spread = spread(scale)

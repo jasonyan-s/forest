@@ -35,7 +35,7 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 
 The Forest screen is a world, not a grid: islands sit in two loose, zigzagging columns, each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
 
-Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into open water. The world runs edge to edge: islands that drift under the title or the legend fade into the water instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
+Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
 Not started: reconnect notifications, the Travel category page, dark mode.
 

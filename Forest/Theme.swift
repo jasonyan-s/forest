@@ -21,8 +21,8 @@ enum Theme {
     static let waterTint    = Color(light: 0xDDE9F3, dark: 0x1C2D3B)
     static let record       = Color(light: 0xC7402D, dark: 0xE2604B)
 
-    static let mapWater     = Color(light: 0xD3E0DB, dark: 0x17242A)
-    static let mapWaterDeep = Color(light: 0xBCCFC9, dark: 0x122027)
+    static let mapGround   = Color(light: 0xD9E6D0, dark: 0x18241B)   // soft green; was a light blue "water" in the Figma file
+    static let mapShade    = Color(light: 0xC1D4B8, dark: 0x121C15)
     static let meadow       = Color(light: 0xE6E8CF, dark: 0x26301F)
     static let shore        = Color(light: 0xD9CBA6, dark: 0x3A3826)
 

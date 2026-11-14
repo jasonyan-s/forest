@@ -33,10 +33,10 @@ struct ForestView: View {
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 8)
-                // The title and search float over the world. Islands that drift up here fade into the water.
+                // The title and search float over the world. Islands that drift up here fade into the ground.
                 .background {
-                    LinearGradient(stops: [.init(color: Theme.mapWater, location: 0), .init(color: Theme.mapWater, location: 0.8),
-                                           .init(color: Theme.mapWater.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: [.init(color: Theme.mapGround, location: 0), .init(color: Theme.mapGround, location: 0.8),
+                                           .init(color: Theme.mapGround.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
                         .padding(.bottom, -30)
                         .ignoresSafeArea(edges: .top)
                         .allowsHitTesting(false)
@@ -54,15 +54,15 @@ struct ForestView: View {
                 if !searching {
                     Legend().padding(.bottom, 4).frame(maxWidth: .infinity)
                         .background {
-                            LinearGradient(stops: [.init(color: Theme.mapWater.opacity(0), location: 0), .init(color: Theme.mapWater, location: 0.2),
-                                                   .init(color: Theme.mapWater, location: 1)], startPoint: .top, endPoint: .bottom)
+                            LinearGradient(stops: [.init(color: Theme.mapGround.opacity(0), location: 0), .init(color: Theme.mapGround, location: 0.2),
+                                                   .init(color: Theme.mapGround, location: 1)], startPoint: .top, endPoint: .bottom)
                                 .padding(.top, -30).padding(.bottom, -TabBar.reserved)
                                 .allowsHitTesting(false)
                         }
                 }
             }
             .tabBarSpace()
-            .background(Theme.mapWater)
+            .background(Theme.mapGround)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes(zoom: zoomSpace)
             .alert("New island", isPresented: $namingIsland) {
@@ -247,7 +247,7 @@ struct IslandView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity)
-                .background(Theme.mapWater, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(Theme.mapGround, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .simultaneousGesture(
                     MagnifyGesture()

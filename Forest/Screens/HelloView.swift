@@ -34,7 +34,7 @@ struct HelloStylesView: View {
         ("text/ink", Theme.ink), ("text/secondary", Theme.secondary), ("text/on-accent", Theme.onAccent), ("line/hairline", Theme.hairline),
         ("accent/pine", Theme.pine), ("accent/pine-tint", Theme.pineTint), ("accent/water", Theme.water),
         ("accent/water-tint", Theme.waterTint), ("accent/record", Theme.record),
-        ("map/water", Theme.mapWater), ("map/water-deep", Theme.mapWaterDeep), ("map/meadow", Theme.meadow), ("map/shore", Theme.shore),
+        ("map/ground", Theme.mapGround), ("map/shade", Theme.mapShade), ("map/meadow", Theme.meadow), ("map/shore", Theme.shore),
         ("health/healthy", Theme.healthy), ("health/healthy-light", Theme.healthyLight), ("health/thirsty", Theme.thirsty),
         ("health/withering", Theme.withering), ("health/trunk", Theme.trunk),
     ]
