@@ -7,6 +7,7 @@ struct PlantView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var met = ""
+    @State private var introducedBy = ""
     @State private var islandID: UUID?
     @State private var closeness: Closeness = .justMet
     @State private var firstLeaf = ""
@@ -28,6 +29,26 @@ struct PlantView: View {
                 }
                 field("Where you met") {
                     TextField("", text: $met)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    field("Introduced by") {
+                        TextField("", text: $introducedBy).textContentType(.name).autocorrectionDisabled()
+                    }
+                    // People already in the forest whose names match. Picking one fills in the full name,
+                    // which is what links the new tree to theirs on Paths.
+                    let typed = introducedBy.trimmingCharacters(in: .whitespaces)
+                    let matches = typed.isEmpty ? [] : store.people
+                        .filter { $0.name.localizedCaseInsensitiveContains(typed) && $0.name.caseInsensitiveCompare(typed) != .orderedSame }
+                        .sorted { $0.name < $1.name }.prefix(4)
+                    if !matches.isEmpty {
+                        FlowLayout(spacing: 8) {
+                            ForEach(Array(matches)) { person in
+                                Chip(title: person.name, leading: AnyView(TreeView(health: store.health(of: person), width: 16))) {
+                                    introducedBy = person.name
+                                }
+                            }
+                        }
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -98,7 +119,8 @@ struct PlantView: View {
         guard let islandID else { return }
         if recorder.isRecording { toggleMic() }
         planting = true
-        let person = Person(name: name.trimmingCharacters(in: .whitespaces), role: "", islandID: islandID, closeness: closeness, met: met)
+        let person = Person(name: name.trimmingCharacters(in: .whitespaces), role: "", islandID: islandID, closeness: closeness, met: met,
+                            introducedBy: introducedBy.trimmingCharacters(in: .whitespaces))
         let note = firstLeaf.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             var leaf: Leaf?

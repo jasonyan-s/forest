@@ -42,7 +42,9 @@ Paths is a map, not a list: you are in the middle, a trail runs to each person y
 
 Leaf categories: tap search on the Forest tab to see every category with its count, or type one ("travel"). A leaf's sheet also links to all leaves of its kind.
 
-Not started: reconnect notifications, dark mode, an "introduced by" field when planting a tree (new trees join Paths as people you met on your own).
+Planting a tree asks who introduced you. Type a name and pick the matching person to link the new tree to theirs on Paths; a name with no tree shows on the map as initials. Leave it empty for someone you met on your own.
+
+Not started: reconnect notifications, dark mode.
 
 Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 36 pt tall.
 
