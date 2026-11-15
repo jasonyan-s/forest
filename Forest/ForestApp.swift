@@ -27,6 +27,7 @@ enum Route: Hashable {
     case island(UUID)
     case person(UUID)
     case planAhead(UUID)
+    case category(LeafCategory)
 }
 
 struct DebriefTarget: Identifiable {
@@ -84,6 +85,7 @@ extension View {
                 }
             case .person(let id): PersonView(personID: id)
             case .planAhead(let id): PlanAheadView(personID: id)
+            case .category(let kind): CategoryView(category: kind)
             }
         }
     }

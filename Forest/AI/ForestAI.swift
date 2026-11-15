@@ -2,9 +2,10 @@ import Foundation
 import FoundationModels
 
 // Apple Intelligence, on the phone. Forest uses Apple's on-device language model
-// (the FoundationModels framework) for two jobs:
+// (the FoundationModels framework) for three jobs:
 //   1. sorting a spoken debrief into a leaf, next steps and topics
 //   2. suggesting what to bring up before the next chat
+//   3. writing icebreaker questions to open that chat with
 // Nothing leaves the device and there is no API key. On phones without Apple Intelligence
 // (or with it switched off) the same calls fall back to simple rules in Rules.swift.
 
@@ -69,6 +70,12 @@ struct FMPrep {
     var topics: [FMPrepTopic]
 }
 
+@Generable
+struct FMIcebreakers {
+    @Guide(description: "Opening questions for the start of the conversation. One sentence each, under 16 words, warm and easy to answer.", .count(3))
+    var questions: [String]
+}
+
 enum ForestAI {
     static var onDeviceAvailable: Bool {
         if case .available = SystemLanguageModel.default.availability { return true }
@@ -94,6 +101,46 @@ enum ForestAI {
     You are given the student's notes about that person. Suggest three things to bring up. \
     Every suggestion must come from a specific note. Never invent facts. Write plainly, no em dashes.
     """
+
+    private static let icebreakerInstructions = """
+    You write three questions a student can open a conversation with. You are given who the other person is \
+    and the student's notes about them. Each question picks up something specific from the notes, or from their \
+    role when there are no notes. Friendly, short, easy to answer. Never invent facts. Write plainly, no em dashes.
+    """
+
+    /// Three questions to open the next chat with. Works for a sapling too, from their role alone.
+    static func icebreakers(for person: Person) async -> [String] {
+        if onDeviceAvailable {
+            do {
+                let notes = person.leaves.sorted { $0.date > $1.date }
+                    .map { "[\($0.category.title) · \($0.topic) · \($0.date.monthDay)] \($0.text)" }
+                    .joined(separator: "\n")
+                let session = LanguageModelSession(instructions: icebreakerInstructions)
+                let prompt = """
+                Name: \(person.firstName)
+                Role: \(person.role.isEmpty ? "unknown" : person.role)
+                How you met: \(person.met.isEmpty ? "unknown" : person.met)
+
+                Notes:
+                \(notes.isEmpty ? "none yet" : notes)
+                """
+                let r = try await session.respond(to: prompt, generating: FMIcebreakers.self).content
+                let questions = r.questions.map(\.clean).filter { !$0.isEmpty }
+                if !questions.isEmpty {
+                    lastSource = "Apple Intelligence (on device)"
+                    return questions
+                }
+            } catch {
+                usedRules(because: "on-device model failed: \(error)")
+                return Rules.icebreakers(for: person)
+            }
+        } else {
+            usedRules(because: "Apple Intelligence unavailable: \(SystemLanguageModel.default.availability)")
+            return Rules.icebreakers(for: person)
+        }
+        usedRules(because: "on-device answer was empty")
+        return Rules.icebreakers(for: person)
+    }
 
     static func sortDebrief(_ transcript: String, about person: Person) async -> DebriefResult {
         if onDeviceAvailable {

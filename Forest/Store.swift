@@ -13,7 +13,11 @@ final class ForestStore {
         var islands: [Island]
         var people: [Person]
         var chats: [Chat]
+        var version: Int?
     }
+
+    /// 2 = the sample people say who introduced them, which is what Paths draws.
+    private static let dataVersion = 2
 
     @ObservationIgnored private let fileURL: URL
 
@@ -21,14 +25,24 @@ final class ForestStore {
         fileURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(fileName)
         if let data = try? Data(contentsOf: fileURL), let snap = try? JSONDecoder().decode(Snapshot.self, from: data) {
             islands = snap.islands; people = snap.people; chats = snap.chats
+            if (snap.version ?? 1) < Self.dataVersion { addSampleIntroductions(); save() }
         } else {
             reset()
         }
     }
 
     func save() {
-        let snap = Snapshot(islands: islands, people: people, chats: chats)
+        let snap = Snapshot(islands: islands, people: people, chats: chats, version: Self.dataVersion)
         if let data = try? JSONEncoder().encode(snap) { try? data.write(to: fileURL, options: .atomic) }
+    }
+
+    /// A forest saved before version 2 keeps everything in it and only gains the sample
+    /// introductions, matched by name, so nothing you added is thrown away.
+    private func addSampleIntroductions() {
+        let sample = SampleData.make().people
+        for i in people.indices where people[i].introducedBy.isEmpty {
+            if let match = sample.first(where: { $0.name == people[i].name }) { people[i].introducedBy = match.introducedBy }
+        }
     }
 
     func reset() {
@@ -49,6 +63,19 @@ final class ForestStore {
 
     func lastChat(with person: Person) -> Chat? {
         chats(with: person).last { $0.debriefed }
+    }
+
+    /// Every leaf of one kind across the forest, newest first, with whose tree it hangs on.
+    func leaves(in category: LeafCategory) -> [(person: Person, leaf: Leaf)] {
+        people.flatMap { person in person.leaves.filter { $0.category == category }.map { (person: person, leaf: $0) } }
+            .sorted { $0.leaf.date > $1.leaf.date }
+    }
+
+    /// The categories that have leaves, fullest first.
+    var leafCounts: [(category: LeafCategory, count: Int)] {
+        LeafCategory.allCases.map { c in (category: c, count: people.reduce(0) { $0 + $1.leaves.filter { $0.category == c }.count }) }
+            .filter { $0.count > 0 }
+            .sorted { $0.count > $1.count }
     }
 
     // MARK: Health model

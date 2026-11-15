@@ -72,17 +72,14 @@ struct ChatsView: View {
 
     private func upcoming(_ chat: Chat, _ person: Person) -> some View {
         NavigationLink(value: Route.planAhead(person.id)) {
-            HStack(alignment: .top) {
-                PersonRowLabel(person: person, health: store.health(of: person)) {
-                    Text(detail(chat)).style(.subhead, Theme.secondary)
-                    if let opener = store.opener(for: person) {
-                        HStack(alignment: .top, spacing: 6) {
-                            LeafIcon(category: opener.category, size: 16)
-                            Text(opener.text).style(.footnote).multilineTextAlignment(.leading)
-                        }
+            PersonRowLabel(person: person, health: store.health(of: person), trailing: chat.date.shortDay) {
+                Text(detail(chat)).style(.subhead, Theme.secondary)
+                if let opener = store.opener(for: person) {
+                    HStack(alignment: .top, spacing: 6) {
+                        LeafIcon(category: opener.category, size: 16)
+                        Text(opener.text).style(.footnote).multilineTextAlignment(.leading)
                     }
                 }
-                Text(chat.date.shortDay).style(.footnote, Theme.secondary)
             }
             .padding(14).card()
         }
@@ -91,15 +88,12 @@ struct ChatsView: View {
 
     private func earlier(_ chat: Chat, _ person: Person) -> some View {
         NavigationLink(value: Route.person(person.id)) {
-            HStack(alignment: .top) {
-                PersonRowLabel(person: person, health: store.health(of: person)) {
-                    Text(detail(chat)).style(.subhead, Theme.secondary)
-                    if chat.leafCount > 0 {
-                        Label("\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")", systemImage: "leaf")
-                            .font(TextStyle.footnote.font).foregroundStyle(Theme.ink)
-                    }
+            PersonRowLabel(person: person, health: store.health(of: person), trailing: chat.date.monthDay) {
+                Text(detail(chat)).style(.subhead, Theme.secondary)
+                if chat.leafCount > 0 {
+                    Label("\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")", systemImage: "leaf")
+                        .font(TextStyle.footnote.font).foregroundStyle(Theme.ink)
                 }
-                Text(chat.date.monthDay).style(.footnote, Theme.secondary)
             }
             .padding(14).card()
         }
@@ -125,40 +119,6 @@ struct ChatsView: View {
             .navigationTitle("Who did you talk to?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { pickingPerson = false } } }
-        }
-    }
-}
-
-// Paths: who introduced you to whom. Not designed yet; this lists what the data already knows.
-
-struct PathsView: View {
-    @Environment(ForestStore.self) private var store
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Paths").style(.largeTitle).padding(.top, 8)
-                    ForEach(store.people.filter { !$0.introducedBy.isEmpty }) { person in
-                        NavigationLink(value: Route.person(person.id)) {
-                            HStack(spacing: 10) {
-                                Text(person.introducedBy).style(.headline)
-                                Image(systemName: "arrow.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
-                                TreeView(health: store.health(of: person), width: 28)
-                                Text(person.name).style(.headline)
-                                Spacer()
-                            }
-                            .padding(14).card()
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, Theme.gutter)
-            }
-            .tabBarSpace()
-            .background(Theme.paper)
-            .toolbar(.hidden, for: .navigationBar)
-            .forestRoutes()
         }
     }
 }

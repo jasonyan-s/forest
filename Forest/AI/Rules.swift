@@ -51,6 +51,38 @@ enum Rules {
             topics: found.isEmpty ? ["Catch-up"] : found.prefix(5).map(\.topic))
     }
 
+    /// Opening questions without a model: first anything you meant to ask ("Ask how X went" becomes
+    /// "How did X go?"), then their newest leaves, then where they work.
+    static func icebreakers(for person: Person) -> [String] {
+        var out: [String] = []
+        func add(_ q: String) { if out.count < 3, !out.contains(q) { out.append(q) } }
+        let leaves = person.leaves.sorted { $0.date > $1.date }
+
+        // A leaf that already gave a question from its to-do is not asked about a second time.
+        var asked = Set<UUID>()
+        for leaf in leaves {
+            for todo in leaf.todos where !todo.done {
+                if let m = todo.text.firstMatch(of: /^Ask how (.+) went$/.ignoresCase()) { add("How did \(m.1) go?"); asked.insert(leaf.id) }
+                else if let m = todo.text.firstMatch(of: /^Ask how (.+) is going$/.ignoresCase()) { add("How is \(m.1) going?"); asked.insert(leaf.id) }
+            }
+        }
+        for leaf in leaves where !asked.contains(leaf.id) {
+            switch leaf.category {
+            case .travel, .life: add("\(leaf.topic) came up last time. How has it been?")
+            case .health, .wellbeing, .food, .books, .languages: add("\(leaf.topic) came up last time. Still at it?")
+            default: add("\(leaf.topic) came up last time. What has changed since?")
+            }
+        }
+        // "Software Engineer, Stripe · New York" → "Stripe"
+        let parts = person.role.split(separator: ",", maxSplits: 1)
+        if parts.count == 2, let place = parts[1].split(separator: "·").first?.trimmingCharacters(in: .whitespaces), !place.isEmpty {
+            add("What is keeping you busy at \(place) these days?")
+        }
+        add("What has been the best part of your week?")
+        add("What are you looking forward to this month?")
+        return out
+    }
+
     static func planAhead(for person: Person) -> [PrepTopic] {
         person.leaves.sorted { $0.date > $1.date }.prefix(3).map {
             PrepTopic(title: $0.topic, reason: $0.text, category: $0.category)

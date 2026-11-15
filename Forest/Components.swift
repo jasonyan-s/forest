@@ -307,13 +307,19 @@ struct SectionTitle: View {
 struct PersonRowLabel<Detail: View>: View {
     var person: Person
     var health: Health
+    /// A date or similar, set on the name's line so the detail below keeps the full width.
+    var trailing = ""
     @ViewBuilder var detail: Detail
 
     var body: some View {
         HStack(spacing: 12) {
             TreeView(health: health, width: 36)
             VStack(alignment: .leading, spacing: 3) {
-                Text(person.name).style(.headline)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(person.name).style(.headline)
+                    Spacer(minLength: 0)
+                    if !trailing.isEmpty { Text(trailing).style(.footnote, Theme.secondary).lineLimit(1).fixedSize() }
+                }
                 detail
             }
             .frame(maxWidth: .infinity, alignment: .leading)

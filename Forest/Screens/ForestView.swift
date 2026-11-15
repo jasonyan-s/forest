@@ -9,13 +9,16 @@ struct ForestView: View {
     @State private var namingIsland = false
     @State private var islandName = ""
     @State private var showingHello = false
+    @FocusState private var searchFocused: Bool
     @Namespace private var zoomSpace
 
     // The map's zoom and pan live here so the − and + beside search can drive them.
     @State private var mapScale: CGFloat = 1
     @State private var mapOffset: CGSize = .zero
 
-    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var typed: String { query.trimmingCharacters(in: .whitespaces) }
+    /// Tapping the search field is enough to open search: the leaf categories show before you type.
+    private var searching: Bool { searchFocused || !typed.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -24,7 +27,11 @@ struct ForestView: View {
                     header
                     HStack(spacing: 10) {
                         searchField
-                        if query.isEmpty {
+                        if searching {
+                            Button("Cancel") { query = ""; searchFocused = false }
+                                .font(TextStyle.callout.font).foregroundStyle(Theme.pine)
+                                .frame(minHeight: 36).contentShape(Rectangle())
+                        } else {
                             ZoomControl(canZoomOut: mapScale > 1.01, canZoomIn: mapScale < ForestMap.maxScale - 0.01,
                                         zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale > 1.7 ? 1.6 : 1 } },
                                         zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale < 1.5 ? 1.6 : ForestMap.maxScale } })
@@ -44,7 +51,8 @@ struct ForestView: View {
                 .zIndex(1)
 
                 if searching {
-                    ScrollView { results.padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
+                    ScrollView { results.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
+                        .scrollDismissesKeyboard(.immediately)
                 } else {
                     ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { islandName = ""; namingIsland = true }
                 }
@@ -116,6 +124,8 @@ struct ForestView: View {
             TextField("Search people, topics, places", text: $query)
                 .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
+                .focused($searchFocused)
+                .submitLabel(.search)
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary) }
                     .accessibilityLabel("Clear search")
@@ -126,10 +136,12 @@ struct ForestView: View {
     }
 
     private var matches: [(person: Person, line: String)] {
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let q = typed
         return store.people.compactMap { p in
             if p.name.localizedCaseInsensitiveContains(q) || p.role.localizedCaseInsensitiveContains(q) { return (p, p.role) }
-            if let leaf = p.leaves.first(where: { $0.text.localizedCaseInsensitiveContains(q) || $0.topic.localizedCaseInsensitiveContains(q) }) {
+            if let leaf = p.leaves.first(where: {
+                $0.text.localizedCaseInsensitiveContains(q) || $0.topic.localizedCaseInsensitiveContains(q) || $0.category.title.localizedCaseInsensitiveContains(q)
+            }) {
                 return (p, leaf.text)
             }
             if p.met.localizedCaseInsensitiveContains(q) { return (p, p.met) }
@@ -139,9 +151,22 @@ struct ForestView: View {
 
     private var results: some View {
         VStack(alignment: .leading, spacing: 12) {
-            let found = matches
-            Text(found.isEmpty ? "No trees mention “\(query)”" : "\(found.count) \(found.count == 1 ? "tree mentions" : "trees mention") “\(query)”")
-                .style(.headline)
+            // Leaf categories: all of them before you type, then the ones your words match.
+            // Each opens every leaf of that kind across the forest.
+            let kinds = store.leafCounts.filter { typed.isEmpty || $0.category.title.localizedCaseInsensitiveContains(typed) }
+            if !kinds.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(kinds, id: \.category) { item in
+                        NavigationLink(value: Route.category(item.category)) { CategoryPill(category: item.category, count: item.count) }
+                            .buttonStyle(PressStyle())
+                    }
+                }
+            }
+            let found = typed.isEmpty ? [] : matches
+            if !typed.isEmpty {
+                Text(found.isEmpty ? "No trees mention “\(typed)”" : "\(found.count) \(found.count == 1 ? "tree mentions" : "trees mention") “\(typed)”")
+                    .style(.headline)
+            }
             ForEach(found, id: \.person.id) { match in
                 NavigationLink(value: Route.person(match.person.id)) {
                     HStack {

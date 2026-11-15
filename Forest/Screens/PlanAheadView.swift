@@ -1,12 +1,14 @@
 import SwiftUI
 
-// 10 · Plan ahead: what you owe them, and what to bring up, from your own leaves.
+// 10 · Plan ahead: questions to open with, what you owe them, and what to bring up, from your own leaves.
 
 struct PlanAheadView: View {
     @Environment(ForestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
     @State private var topics: [PrepTopic] = []
+    @State private var icebreakers: [String] = []
+    @State private var copied: String?
     @State private var chosen: Set<UUID> = []
     @State private var loading = true
 
@@ -20,6 +22,30 @@ struct PlanAheadView: View {
                         Text("Plan ahead").style(.largeTitle)
                         Text(next.map { "\($0.kind) with \(person.firstName) · \($0.date.shortDay) · \($0.date.clock)" } ?? "With \(person.firstName)")
                             .style(.subhead, Theme.secondary)
+                    }
+
+                    if !icebreakers.isEmpty {
+                        SectionTitle("Icebreakers")
+                        // Tap a question to copy it, ready to paste into a message.
+                        ForEach(icebreakers, id: \.self) { question in
+                            let done = copied == question
+                            Button {
+                                UIPasteboard.general.string = question
+                                withAnimation(.snappy) { copied = question }
+                            } label: {
+                                HStack(alignment: .top, spacing: 12) {
+                                    Text(question).style(.quote).multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: done ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(done ? Theme.onAccent : Theme.ink)
+                                        .frame(width: 28, height: 28).background(done ? Theme.pine : Theme.sunken, in: Circle())
+                                }
+                                .padding(14).card()
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(question)
+                            .accessibilityHint(done ? "Copied" : "Copies the question")
+                        }
                     }
 
                     let owed = person.leaves.flatMap { leaf in leaf.todos.filter { !$0.done }.map { (leaf, $0) } }
@@ -45,7 +71,7 @@ struct PlanAheadView: View {
                         }
                     }
 
-                    SectionTitle("Bring up")
+                    if loading || !topics.isEmpty { SectionTitle("Bring up") }
                     if loading {
                         HStack(spacing: 10) {
                             ProgressView().tint(Theme.pine)
@@ -79,7 +105,7 @@ struct PlanAheadView: View {
             .toolbar(.hidden, for: .navigationBar)
             .hidesTabBar()
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !loading, !topics.isEmpty {
+                if !loading {
                     let count = chosen.count
                     BigButton(title: count == 0 ? "Done" : "Take \(count) \(count == 1 ? "topic" : "topics") to \(next?.kind.lowercased() ?? "your chat")") {
                         take(person)
@@ -88,7 +114,10 @@ struct PlanAheadView: View {
                 }
             }
             .task {
-                guard topics.isEmpty else { return }
+                guard topics.isEmpty, icebreakers.isEmpty else { return }
+                // One after the other: the on-device model answers one request at a time.
+                let questions = await ForestAI.icebreakers(for: person)
+                withAnimation(.snappy) { icebreakers = questions }
                 let found = await ForestAI.planAhead(for: person)
                 topics = found
                 chosen = Set(found.prefix(2).map(\.id))

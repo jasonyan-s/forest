@@ -9,13 +9,18 @@ struct PersonView: View {
     @Environment(\.openURL) private var openURL
     var personID: UUID
     @State private var openLeaf: LeafRef?
+    @State private var detail: Detail?
+    @State private var category: LeafCategory?
+    @State private var leafPulse = false
     @State private var shown = false
 
     struct LeafRef: Identifiable { let id: UUID }
+    enum Detail: String, Identifiable { case chats, todos; var id: String { rawValue } }
 
     var body: some View {
         if let person = store.person(personID) {
             let health = store.health(of: person)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
@@ -36,7 +41,12 @@ struct PersonView: View {
                         HealthBar(health: health)
                     }
 
-                    knowCard(person, health)
+                    knowCard(person, health) {
+                        // "n leaves" jumps down to the leaves and gives them a nudge so you see where you landed.
+                        withAnimation(.snappy) { proxy.scrollTo("leaves", anchor: .top) }
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { leafPulse = true }
+                        Task { try? await Task.sleep(for: .milliseconds(320)); withAnimation(.snappy) { leafPulse = false } }
+                    }
 
                     HStack {
                         SectionTitle("Leaves")
@@ -46,9 +56,11 @@ struct PersonView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    .id("leaves")
                     ForEach(person.leaves.sorted { $0.date > $1.date }) { leaf in
                         Button { openLeaf = LeafRef(id: leaf.id) } label: { LeafCard(leaf: leaf) }
                             .buttonStyle(.plain)
+                            .scaleEffect(leafPulse ? 1.03 : 1)
                     }
 
                     if !person.introducedBy.isEmpty {
@@ -68,21 +80,41 @@ struct PersonView: View {
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 24)
             }
+            }
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { actions(person) }
             .hidesTabBar()
             .sheet(item: $openLeaf) { ref in
-                LeafSheet(personID: personID, leafID: ref.id).presentationDetents([.medium, .large])
+                LeafSheet(personID: personID, leafID: ref.id) { kind in
+                    // Close the sheet first, then push the category page.
+                    openLeaf = nil
+                    Task { try? await Task.sleep(for: .milliseconds(350)); category = kind }
+                }
+                .presentationDetents([.medium, .large])
             }
+            .sheet(item: $detail) { which in
+                Group {
+                    switch which {
+                    case .chats: ChatHistorySheet(personID: personID)
+                    case .todos: TodoSheet(personID: personID)
+                    }
+                }
+                .presentationDetents([.medium, .large])
+            }
+            .navigationDestination(item: $category) { CategoryView(category: $0) }
         }
     }
 
-    // MARK: Hero tree with a labelled leaf per category
+    // MARK: Hero tree: one leaf per category hangs on the canopy, with its name beside the tree
 
     private func hero(_ person: Person, _ health: Health) -> some View {
         let categories = person.leaves.sorted { $0.date > $1.date }.reduce(into: [LeafCategory]()) { if !$0.contains($1.category) { $0.append($1.category) } }
-        let spots: [CGSize] = [CGSize(width: -104, height: -34), CGSize(width: 104, height: -62), CGSize(width: 112, height: -6), CGSize(width: -96, height: 14)]
+        // Where each leaf hangs, measured from the middle of the tree, and where its label starts (negative = left of the tree).
+        let spots: [(leaf: CGSize, label: CGFloat)] = [
+            (CGSize(width: -40, height: -52), -74), (CGSize(width: 24, height: -68), 56),
+            (CGSize(width: 50, height: -10), 86), (CGSize(width: -46, height: 8), -84),
+        ]
         return ZStack {
             Ellipse().fill(Theme.meadow).frame(width: 280, height: 40).offset(y: 96)
             TreeView(health: health, width: 190, hero: true)
@@ -90,21 +122,29 @@ struct PersonView: View {
                 .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
                 .scaleEffect(shown ? 1 : 0.8, anchor: .bottom)
             ForEach(Array(categories.prefix(4).enumerated()), id: \.element) { index, category in
+                let spot = spots[index], left = spot.label < 0
                 Button {
                     if let leaf = person.leaves.filter({ $0.category == category }).max(by: { $0.date < $1.date }) { openLeaf = LeafRef(id: leaf.id) }
                 } label: {
-                    HStack(spacing: 4) {
-                        LeafIcon(category: category, size: 16)
+                    ZStack {
+                        LeafIcon(category: category, size: 36)
+                            .rotationEffect(.degrees(left ? -22 : 22))
+                            // A pale edge so a green leaf still reads against a green canopy.
+                            .shadow(color: Theme.surface, radius: 0.8).shadow(color: Theme.surface, radius: 0.8)
+                            .shadow(color: .black.opacity(0.2), radius: 3, y: 2)
+                            .offset(spot.leaf)
                         Text(category.title).style(.footnote)
+                            .padding(.horizontal, 9).frame(height: 24)
+                            .background(Theme.surface, in: Capsule())
+                            .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
+                            .frame(width: 110, alignment: left ? .trailing : .leading)
+                            .offset(x: spot.label + (left ? -55 : 55), y: spot.leaf.height)
                     }
-                    .padding(.horizontal, 10).frame(minHeight: 30)
-                    .background(Theme.surface, in: Capsule())
-                    .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityLabel("\(category.title) leaf")
                 .scaleEffect(shown ? 1 : 0.4).opacity(shown ? 1 : 0)
                 .animation(.spring(response: 0.45, dampingFraction: 0.7).delay(0.15 + Double(index) * 0.08), value: shown)
-                .offset(spots[index])
             }
         }
         .frame(maxWidth: .infinity).frame(height: 240)
@@ -115,22 +155,31 @@ struct PersonView: View {
 
     // MARK: How you know them
 
-    private func knowCard(_ person: Person, _ health: Health) -> some View {
+    private func knowCard(_ person: Person, _ health: Health, showLeaves: @escaping () -> Void) -> some View {
         let talked = store.chats(with: person).filter(\.debriefed)
         return VStack(alignment: .leading, spacing: 14) {
             if !person.met.isEmpty { Text(person.met).style(.body) }
             if !talked.isEmpty {
                 ChatTimeline(chats: Array(talked.suffix(3)), health: health, weeksQuiet: store.weeksQuiet(person))
             }
-            HStack(spacing: 18) {
-                Label("\(talked.count) \(talked.count == 1 ? "chat" : "chats")", systemImage: "bubble.left")
-                Label("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", systemImage: "leaf")
-                Label("\(person.openTodos.count) to do", systemImage: "checkmark")
+            // Three equal buttons across the card: the chats, the leaves, what you still owe them.
+            HStack(spacing: 8) {
+                stat("\(talked.count) \(talked.count == 1 ? "chat" : "chats")", "bubble.left") { detail = .chats }
+                stat("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", "leaf", action: showLeaves)
+                stat("\(person.openTodos.count) to do", "checkmark") { detail = .todos }
             }
-            .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16).card()
+    }
+
+    private func stat(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Theme.sunken, in: Capsule())
+        }
+        .buttonStyle(PressStyle())
     }
 
     // MARK: Bottom actions
@@ -139,7 +188,7 @@ struct PersonView: View {
         HStack(spacing: 10) {
             Button { if let url = URL(string: "sms:") { openURL(url) } } label: {
                 Image(systemName: "bubble.left").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.ink)
-                    .frame(width: 54, height: 54).background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .frame(width: 54, height: 54).card(radius: 18)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Message \(person.firstName)")
@@ -246,6 +295,8 @@ struct LeafSheet: View {
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
     var leafID: UUID
+    /// Opens every leaf of this kind across the forest.
+    var onSeeAll: ((LeafCategory) -> Void)?
 
     var body: some View {
         if let leaf = store.person(personID)?.leaves.first(where: { $0.id == leafID }) {
@@ -281,11 +332,120 @@ struct LeafSheet: View {
                         }
                     }
 
+                    if let onSeeAll {
+                        Button { onSeeAll(leaf.category) } label: {
+                            HStack(spacing: 10) {
+                                LeafIcon(category: leaf.category, size: 18)
+                                Text("See all \(leaf.category.title) leaves").style(.callout)
+                                Spacer()
+                                Text("\(store.leaves(in: leaf.category).count)").style(.callout, Theme.secondary)
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                            }
+                            .padding(.horizontal, 14).frame(minHeight: 44)
+                            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(PressStyle())
+                    }
+
                     BigButton(title: leaf.bringUp ? "On your list for next chat" : "Bring up next chat",
                               tint: leaf.bringUp ? Theme.secondary : Theme.pine) {
                         store.setBringUp(!leaf.bringUp, leaf: leaf.id, person: personID)
                     }
                     .padding(.top, 4)
+                }
+                .padding(20)
+            }
+            .background(Theme.surface)
+        }
+    }
+}
+
+/// Every chat with one person, newest first. Opened from "n chats" on their page.
+struct ChatHistorySheet: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var personID: UUID
+
+    var body: some View {
+        if let person = store.person(personID) {
+            let chats = Array(store.chats(with: person).reversed())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Chats with \(person.firstName)").style(.title)
+                        Spacer()
+                        CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                    }
+                    if chats.isEmpty { Text("No chats yet").style(.subhead, Theme.secondary) }
+                    ForEach(chats) { chat in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(chat.place.isEmpty ? chat.kind : "\(chat.kind) · \(chat.place)").style(.headline)
+                                Spacer()
+                                Text(chat.date.monthDay).style(.footnote, Theme.secondary)
+                            }
+                            if chat.date > .now {
+                                Text("Coming up").style(.footnote, Theme.water)
+                            } else if !chat.debriefed {
+                                Text("Needs a debrief").style(.footnote, Theme.water)
+                            } else if chat.leafCount > 0 {
+                                Label("\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")", systemImage: "leaf")
+                                    .font(TextStyle.footnote.font).foregroundStyle(Theme.ink)
+                            }
+                            let said = chat.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !said.isEmpty {
+                                Text("“\(said)”").style(.callout, Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                }
+                .padding(20)
+            }
+            .background(Theme.surface)
+        }
+    }
+}
+
+/// Everything you said you would do for one person, open ones first. Opened from "n to do" on their page.
+struct TodoSheet: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var personID: UUID
+
+    var body: some View {
+        if let person = store.person(personID) {
+            let all = person.leaves.sorted { $0.date > $1.date }.flatMap { leaf in leaf.todos.map { (leaf: leaf, todo: $0) } }
+            let rows = all.filter { !$0.todo.done } + all.filter { $0.todo.done }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("To do").style(.title)
+                        Spacer()
+                        CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                    }
+                    if rows.isEmpty { Text("Nothing to do").style(.subhead, Theme.secondary) }
+                    ForEach(rows, id: \.todo.id) { row in
+                        Button { store.toggleTodo(row.todo.id, leaf: row.leaf.id, person: personID) } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: row.todo.done ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 22)).foregroundStyle(row.todo.done ? Theme.pine : Theme.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.todo.text).style(.body, row.todo.done ? Theme.secondary : Theme.ink).multilineTextAlignment(.leading)
+                                    HStack(spacing: 4) {
+                                        LeafIcon(category: row.leaf.category, size: 14)
+                                        Text("\(row.leaf.topic) · \(row.leaf.date.monthDay)").style(.footnote, Theme.secondary)
+                                    }
+                                }
+                                Spacer()
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding(20)
             }

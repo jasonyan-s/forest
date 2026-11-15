@@ -22,31 +22,37 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 
 | Screen | Status |
 |---|---|
-| Forest (islands, search, new island) | Built |
+| Forest (islands, search by person, topic or leaf category, new island) | Built |
 | Island (tap a tree, stats, people list) | Built. No time-lapse or activity chart yet |
-| Person (tree, health, timeline, leaves, leaf sheet) | Built |
+| Person (tree with its leaves on it, health, timeline, chats and to-do sheets, leaf sheet) | Built |
 | Water this week, and "On your calendar" | Built. The calendar is in-app only, not the system calendar |
 | Chats | Built |
 | Debrief (record or type, sort, edit, save) | Built |
-| Plan ahead | Built |
+| Plan ahead (icebreaker questions, follow-ups, topics to bring up) | Built |
+| Leaves by category (every Travel leaf, every Career leaf, …) | Built |
 | Plant a new tree | Built |
-| Paths | Placeholder list of who introduced whom; not designed yet |
+| Paths | Built as a trail map of who introduced whom. Not in the Figma file yet |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 
 The Forest screen is a world, not a grid: islands sit in two loose, zigzagging columns, each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
 
 Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
-Not started: reconnect notifications, the Travel category page, dark mode.
+Paths is a map, not a list: you are in the middle, a trail runs to each person you met on your own and on to the people they introduced. Big branches run up and down the screen, where a phone has room. Tap a tree to light its trail back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
+
+Leaf categories: tap search on the Forest tab to see every category with its count, or type one ("travel"). A leaf's sheet also links to all leaves of its kind.
+
+Not started: reconnect notifications, dark mode, an "introduced by" field when planting a tree (new trees join Paths as people you met on your own).
 
 Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 36 pt tall.
 
 ## Apple Intelligence
 
-Forest uses Apple's on-device language model through the FoundationModels framework (`Forest/AI/ForestAI.swift`) for two things:
+Forest uses Apple's on-device language model through the FoundationModels framework (`Forest/AI/ForestAI.swift`) for three things:
 
 - sorting a spoken or typed debrief into a leaf, next steps and topics
 - suggesting what to bring up before the next chat, from that person's leaves
+- writing three icebreaker questions to open that chat with (tap one to copy it)
 
 Nothing leaves the phone and there is no API key. Speech is transcribed with Apple's Speech framework, on-device where the phone supports it.
 
