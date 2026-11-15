@@ -110,11 +110,18 @@ struct PersonView: View {
 
     private func hero(_ person: Person, _ health: Health) -> some View {
         let categories = person.leaves.sorted { $0.date > $1.date }.reduce(into: [LeafCategory]()) { if !$0.contains($1.category) { $0.append($1.category) } }
-        // Where each leaf hangs, measured from the middle of the tree, and where its label starts (negative = left of the tree).
-        let spots: [(leaf: CGSize, label: CGFloat)] = [
-            (CGSize(width: -40, height: -52), -74), (CGSize(width: 24, height: -68), 56),
-            (CGSize(width: 50, height: -10), 86), (CGSize(width: -46, height: 8), -84),
+        // Where each leaf hangs, measured from the middle of the tree, and where its label goes
+        // (x: where it starts, negative = left of the tree; y: its height).
+        // A full canopy carries leaves on the foliage; a withered tree has only branches, so they hang on the tips.
+        let onCanopy: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
+            (CGSize(width: -40, height: -52), -74, -52), (CGSize(width: 24, height: -68), 56, -68),
+            (CGSize(width: 50, height: -10), 86, -10), (CGSize(width: -46, height: 8), -84, 8),
         ]
+        let onBranches: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
+            (CGSize(width: -22, height: -56), -46, -60), (CGSize(width: 44, height: -32), 68, -32),
+            (CGSize(width: -56, height: 12), -80, 12), (CGSize(width: 10, height: -54), 34, -74),
+        ]
+        let spots = health == .withering ? onBranches : onCanopy
         return ZStack {
             Ellipse().fill(Theme.meadow).frame(width: 280, height: 40).offset(y: 96)
             TreeView(health: health, width: 190, hero: true)
@@ -122,12 +129,12 @@ struct PersonView: View {
                 .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
                 .scaleEffect(shown ? 1 : 0.8, anchor: .bottom)
             ForEach(Array(categories.prefix(4).enumerated()), id: \.element) { index, category in
-                let spot = spots[index], left = spot.label < 0
+                let spot = spots[index], left = spot.labelX < 0
                 Button {
                     if let leaf = person.leaves.filter({ $0.category == category }).max(by: { $0.date < $1.date }) { openLeaf = LeafRef(id: leaf.id) }
                 } label: {
                     ZStack {
-                        LeafIcon(category: category, size: 36)
+                        LeafIcon(category: category, size: health == .withering ? 30 : 36)
                             .rotationEffect(.degrees(left ? -22 : 22))
                             // A pale edge so a green leaf still reads against a green canopy.
                             .shadow(color: Theme.surface, radius: 0.8).shadow(color: Theme.surface, radius: 0.8)
@@ -138,7 +145,7 @@ struct PersonView: View {
                             .background(Theme.surface, in: Capsule())
                             .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                             .frame(width: 110, alignment: left ? .trailing : .leading)
-                            .offset(x: spot.label + (left ? -55 : 55), y: spot.leaf.height)
+                            .offset(x: spot.labelX + (left ? -55 : 55), y: spot.labelY)
                     }
                 }
                 .buttonStyle(PressStyle())

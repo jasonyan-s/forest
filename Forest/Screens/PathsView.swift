@@ -1,15 +1,18 @@
 import SwiftUI
 
-// Paths: how everyone reached you, drawn as a trail map. You stand in the middle. A trail runs from
-// you to each person you met on your own, and on from them to the people they introduced you to.
-// Pinch or use − and + to zoom, drag to pan, tap a tree to light up its trail back to you.
+// Paths: how everyone reached you, drawn as a trail map that branches like a mind map. You stand in the
+// middle. A trail runs to each island, splits to the people on it you met on your own, and carries on
+// from them to the people they introduced you to.
+// Pinch or use − and + to zoom, drag to pan, tap an island or a tree to light up its trail back to you.
 
-/// The introductions as a tree rooted at you, laid out in rings around the centre.
+/// You, your islands, and the introductions as a tree, laid out in rings around the centre.
 struct PathGraph {
     struct Node: Identifiable {
         var id: String
-        /// Nil for you, and for an introducer who has no tree in the forest.
+        /// Set for a tree. Nil for you, an island, and an introducer who has no tree in the forest.
         var person: Person?
+        /// Set for an island, the branch point between you and its people.
+        var island: Island?
         var name: String
         var parent: String?
         var depth = 0
@@ -20,32 +23,48 @@ struct PathGraph {
     static let you = "you"
     private(set) var nodes: [Node] = []
     private(set) var children: [String: [String]] = [:]
+    private(set) var introductions = 0
     private var index: [String: Int] = [:]
 
-    init(people: [Person]) {
+    init(people: [Person], islands: [Island]) {
         var byName: [String: Person] = [:]
         for p in people { byName[p.name.lowercased()] = p }
         var made: [String: Node] = [Self.you: Node(id: Self.you, name: "You")]
+        introductions = people.filter { !$0.introducedBy.trimmingCharacters(in: .whitespaces).isEmpty }.count
+
+        /// The branch point for an island, made the first time someone needs it.
+        func branch(for islandID: UUID) -> String {
+            guard let island = islands.first(where: { $0.id == islandID }) else { return Self.you }
+            let id = "island:" + island.id.uuidString
+            if made[id] == nil { made[id] = Node(id: id, island: island, name: island.name, parent: Self.you) }
+            return id
+        }
 
         for p in people {
             let by = p.introducedBy.trimmingCharacters(in: .whitespaces)
-            var up = Self.you
-            if !by.isEmpty {
-                if let other = byName[by.lowercased()], other.id != p.id {
-                    up = other.id.uuidString
-                } else {
-                    up = "out:" + by.lowercased()
-                    if made[up] == nil { made[up] = Node(id: up, name: by, parent: Self.you) }
-                }
+            var up = ""
+            if by.isEmpty {
+                up = branch(for: p.islandID)
+            } else if let other = byName[by.lowercased()], other.id != p.id {
+                // Someone introduced by a person in the forest sits on that person's branch, whichever island they are on.
+                up = other.id.uuidString
+            } else {
+                up = "out:" + by.lowercased()
+                if made[up] == nil { made[up] = Node(id: up, name: by, parent: branch(for: p.islandID)) }
             }
             made[p.id.uuidString] = Node(id: p.id.uuidString, person: p, name: p.name, parent: up)
         }
 
-        // Two people who each say the other introduced them would loop forever; one of them hangs off you instead.
+        // Two people who each say the other introduced them would loop forever; one of them hangs off their island instead.
         for id in made.keys.sorted() {
             var seen: Set<String> = [id], at = id
             while let up = made[at]?.parent, up != Self.you {
-                if !seen.insert(up).inserted { made[id]?.parent = Self.you; break }
+                if !seen.insert(up).inserted {
+                    let person = made[id]?.person
+                    let home = person.map { branch(for: $0.islandID) } ?? Self.you
+                    made[id]?.parent = home
+                    break
+                }
                 at = up
             }
         }
@@ -61,7 +80,7 @@ struct PathGraph {
         }
 
         // A phone is taller than it is wide, so the big branches go up and down, where there is room for
-        // a long trail, and the people who introduced no one sit to the left and right, close to you.
+        // a long trail, and the small ones sit to the left and right, close to you.
         let ring = kids[Self.you] ?? []
         let heavy = ring.filter { weight($0) > 1 }.sorted { weight($0) > weight($1) }
         let light = ring.filter { weight($0) <= 1 }
@@ -87,14 +106,21 @@ struct PathGraph {
         place(Self.you, from: -.pi / 2 - topSpan / 2, span: 2 * .pi, depth: 0)
 
         let deepest = made.values.map(\.depth).max() ?? 0
-        let first = deepest <= 1 ? 0.72 : (deepest == 2 ? 0.46 : 0.36)
+        /// How far out each ring sits. Islands stay close to you; the first ring of people starts well
+        /// beyond them, so a tree never lands on its island's name.
+        func reach(_ depth: Int) -> Double {
+            if depth <= 1 { return deepest <= 1 ? 0.6 : 0.28 }
+            return deepest <= 2 ? 0.8 : 0.58 + 0.42 * Double(depth - 2) / Double(deepest - 2)
+        }
         for id in made.keys where id != Self.you {
             let depth = made[id]!.depth, i = slot[id] ?? 0
-            var r = deepest <= 1 ? first : first + (1 - first) * Double(depth - 1) / Double(deepest - 1)
+            var r = reach(depth)
             var a = angle[id] ?? 0
-            if depth == 1 {
-                // Neighbours on the inner ring step in and out, so their name labels never share a line.
-                r *= i % 2 == 0 ? 1.13 : 0.87
+            if made[id]!.island != nil {
+                // Islands sit on a clean ring around you.
+            } else if (kids[made[id]!.parent ?? ""] ?? []).count > 1, made[made[id]!.parent ?? ""]?.island != nil {
+                // People who share an island step in and out, so their name labels never share a line.
+                r *= i % 2 == 0 ? 1.1 : 0.9
             } else {
                 // Further out, trails lean a little so they wind instead of running dead straight.
                 a += (i % 2 == 0 ? 0.1 : -0.1) * (depth % 2 == 0 ? 1 : -1)
@@ -115,7 +141,7 @@ struct PathGraph {
 
     func node(_ id: String) -> Node? { index[id].map { nodes[$0] } }
 
-    /// A node, everyone on its trail back to you, and the people it introduced.
+    /// A node, everything on its trail back to you, and what branches straight off it.
     func lit(by id: String) -> Set<String> {
         var out: Set<String> = [id]
         var at = id
@@ -123,8 +149,24 @@ struct PathGraph {
         out.formUnion(children[id] ?? [])
         return out
     }
+}
 
-    var introductions: Int { nodes.filter { $0.depth >= 2 }.count }
+/// A small island, the same slab the Forest tab draws, used as a branch point on the map.
+private struct IslandMark: View {
+    var width: CGFloat
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = w / 2, thick = size.height - h
+            let top = CGPoint(x: w / 2, y: 0), right = CGPoint(x: w, y: h / 2), bottom = CGPoint(x: w / 2, y: h), left = CGPoint(x: 0, y: h / 2)
+            func quad(_ pts: [CGPoint]) -> Path { var p = Path(); p.addLines(pts); p.closeSubpath(); return p }
+            func down(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: p.y + thick) }
+            ctx.fill(quad([left, bottom, down(bottom), down(left)]), with: .color(Theme.shore))
+            ctx.fill(quad([bottom, right, down(right), down(bottom)]), with: .color(Theme.shore.opacity(0.75)))
+            ctx.fill(quad([top, right, bottom, left]), with: .color(Theme.meadow))
+        }
+        .frame(width: width, height: width / 2 + width * 0.14)
+    }
 }
 
 struct PathsView: View {
@@ -141,7 +183,7 @@ struct PathsView: View {
 
     var body: some View {
         NavigationStack {
-            let graph = PathGraph(people: store.people)
+            let graph = PathGraph(people: store.people, islands: store.islands)
             VStack(alignment: .leading, spacing: 0) {
                 header(graph)
                 GeometryReader { geo in map(graph, in: geo.size) }
@@ -159,7 +201,7 @@ struct PathsView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Paths").style(.largeTitle)
-                Text("\(store.people.count) people · \(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions")")
+                Text("\(store.islands.count) islands · \(store.people.count) people · \(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions")")
                     .style(.subhead, Theme.secondary)
             }
             Spacer()
@@ -265,6 +307,23 @@ struct PathsView: View {
                 .background(Theme.pine, in: Circle())
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
                 .position(p)
+        } else if node.island != nil {
+            let width = 40 * grow, height = width / 2 + width * 0.14
+            Button { withAnimation(.snappy) { selected = on ? nil : node.id } } label: {
+                VStack(spacing: -2) {
+                    IslandMark(width: width)
+                    Text(node.name).font(TextStyle.caption.font.weight(.semibold))
+                        .foregroundStyle(on ? Theme.onAccent : Theme.pine).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 8).frame(height: labelHeight + 2)
+                        .background(on ? Theme.pine : Theme.surface, in: Capsule())
+                        .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("\(node.name) island")
+            // The trails meet in the middle of the island.
+            .position(x: p.x, y: p.y + (labelHeight) / 2 - height * 0.1)
         } else {
             let treeWidth = 30 * grow, treeHeight = treeWidth * 56 / 48
             Button { withAnimation(.snappy) { selected = on ? nil : node.id } } label: {
@@ -318,6 +377,20 @@ struct PathsView: View {
                         .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                     }
                     .buttonStyle(.plain)
+                } else if let island = node.island {
+                    NavigationLink(value: Route.island(island.id)) {
+                        HStack(spacing: 12) {
+                            IslandMark(width: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(island.name).style(.headline)
+                                Text(line).style(.subhead, Theme.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(node.name).style(.headline)
@@ -334,6 +407,11 @@ struct PathsView: View {
 
     /// "Through Priya Raman · introduced you to Grace"
     private func story(_ node: PathGraph.Node, _ graph: PathGraph) -> String {
+        if let island = node.island {
+            let people = store.people(on: island)
+            let thirsty = people.filter { store.health(of: $0).needsWater }.count
+            return "\(people.count) \(people.count == 1 ? "person" : "people") · \(thirsty == 0 ? "all watered" : "\(thirsty) need water")"
+        }
         var parts: [String] = []
         if let person = node.person {
             if !person.introducedBy.isEmpty { parts.append("Through \(person.introducedBy)") }
