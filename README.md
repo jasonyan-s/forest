@@ -31,14 +31,14 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Plan ahead (icebreaker questions, follow-ups, topics to bring up) | Built |
 | Leaves by category (every Travel leaf, every Career leaf, …) | Built |
 | Plant a new tree | Built |
-| Paths | Built as a trail map of who introduced whom. Not in the Figma file yet |
+| Paths | Built as a mind map of who introduced whom. Not in the Figma file yet |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 
 The Forest screen is a world, not a grid: islands sit in two loose, zigzagging columns, each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
 
 Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
-Paths is a map that branches like a mind map: you are in the middle, a trail runs to each island, splits to the people on it you met on your own, and carries on to the people they introduced. Someone introduced by a person on another island sits on their introducer's branch. Big branches run up and down the screen, where a phone has room. Tap an island or a tree to light its trail back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
+Paths is a map that branches like a mind map: you are in the middle, a thin branch runs to each island (drawn as it is on the Forest tab, with its trees on it), splits to the people on it you met on your own, and carries on to the people they introduced, getting thinner as it goes. Someone introduced by a person on another island sits on their introducer's branch. Big branches run up and down the screen, where a phone has room. Tap an island or a tree to light its branch back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
 
 Leaf categories: tap search on the Forest tab to see every category with its count, or type one ("travel"). A leaf's sheet also links to all leaves of its kind.
 

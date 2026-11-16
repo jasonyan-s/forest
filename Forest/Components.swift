@@ -123,9 +123,13 @@ struct IslandTile: View {
     private var n: Int { max(2, Int(Double(trees.count).squareRoot().rounded(.up))) }
     private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
     private var b: CGFloat { a * 0.5 }                      // half a cell, down
-    private let thickness: CGFloat = 10
+    /// How deep the slab's edge is. Small islands, like the ones on Paths, pass a thinner one.
+    var thickness: CGFloat = 10
     private var treeWidth: CGFloat { min(a * 1.5, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
+    /// The tile's full height, and how far down it the middle of the ground sits.
+    var height: CGFloat { headroom + width / 2 + thickness }
+    var groundMiddle: CGFloat { headroom + width / 4 }
 
     private func centre(_ i: Int, _ j: Int) -> CGPoint {
         CGPoint(x: width / 2 + CGFloat(i - j) * a, y: headroom + CGFloat(i + j + 1) * b)
@@ -149,9 +153,9 @@ struct IslandTile: View {
                     grid.move(to: CGPoint(x: top.x + (left.x - top.x) * t, y: top.y + (left.y - top.y) * t))
                     grid.addLine(to: CGPoint(x: right.x + (bottom.x - right.x) * t, y: right.y + (bottom.y - right.y) * t))
                 }
-                ctx.stroke(grid, with: .color(Theme.shore.opacity(0.5)), lineWidth: 1)
+                ctx.stroke(grid, with: .color(Theme.shore.opacity(0.5)), lineWidth: width < 100 ? 0.5 : 1)
             }
-            .frame(width: width, height: headroom + width / 2 + thickness)
+            .frame(width: width, height: height)
 
             ForEach(Array(trees.enumerated()), id: \.element.id) { index, tree in
                 let i = index % n, j = index / n
@@ -175,7 +179,7 @@ struct IslandTile: View {
                 .zIndex(Double(i + j))
             }
         }
-        .frame(width: width, height: headroom + width / 2 + thickness)
+        .frame(width: width, height: height)
         .onAppear { grown = true }
     }
 }

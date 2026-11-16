@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Paths: how everyone reached you, drawn as a trail map that branches like a mind map. You stand in the
-// middle. A trail runs to each island, splits to the people on it you met on your own, and carries on
-// from them to the people they introduced you to.
-// Pinch or use − and + to zoom, drag to pan, tap an island or a tree to light up its trail back to you.
+// Paths: how everyone reached you, drawn as a mind map that grows like a tree. You stand in the
+// middle. A branch runs to each island, splits to the people on it you met on your own, and carries on
+// from them to the people they introduced you to, getting thinner as it goes.
+// Pinch or use − and + to zoom, drag to pan, tap an island or a tree to light up its branch back to you.
 
 /// You, your islands, and the introductions as a tree, laid out in rings around the centre.
 struct PathGraph {
@@ -73,14 +73,14 @@ struct PathGraph {
         for node in made.values { if let up = node.parent { kids[up, default: []].append(node.id) } }
         for key in kids.keys { kids[key]?.sort { made[$0]!.name < made[$1]!.name } }
 
-        /// How much of the circle a branch needs: one share per person at the end of a trail.
+        /// How much of the circle a branch needs: one share per person at the end of it.
         func weight(_ id: String) -> Double {
             let k = kids[id] ?? []
             return k.isEmpty ? 1 : k.map(weight).reduce(0, +)
         }
 
         // A phone is taller than it is wide, so the big branches go up and down, where there is room for
-        // a long trail, and the small ones sit to the left and right, close to you.
+        // a long branch, and the small ones sit to the left and right, close to you.
         let ring = kids[Self.you] ?? []
         let heavy = ring.filter { weight($0) > 1 }.sorted { weight($0) > weight($1) }
         let light = ring.filter { weight($0) <= 1 }
@@ -88,7 +88,12 @@ struct PathGraph {
         let right = Array(light.prefix(light.count / 2)), left = Array(light.dropFirst(right.count))
         kids[Self.you] = top + right + bottom + left
         let whole = max(weight(Self.you), 1)
-        let topSpan = 2 * Double.pi * top.map(weight).reduce(0, +) / whole
+        /// An island's slice of the circle: half by how many people hang off it, half an even split,
+        /// so a small island still gets room for its tile and is not squeezed against its neighbours.
+        func slice(_ id: String) -> Double {
+            2 * Double.pi * (weight(id) / whole + 1 / Double(max(ring.count, 1))) / 2
+        }
+        let topSpan = top.map(slice).reduce(0, +)
 
         var angle: [String: Double] = [:], slot: [String: Int] = [:]
         func place(_ id: String, from start: Double, span: Double, depth: Int) {
@@ -97,7 +102,7 @@ struct PathGraph {
             var at = start
             let total = weight(id)
             for (i, kid) in (kids[id] ?? []).enumerated() {
-                let share = span * weight(kid) / total
+                let share = id == Self.you ? slice(kid) : span * weight(kid) / total
                 slot[kid] = i
                 place(kid, from: at, span: share, depth: depth + 1)
                 at += share
@@ -107,10 +112,10 @@ struct PathGraph {
 
         let deepest = made.values.map(\.depth).max() ?? 0
         /// How far out each ring sits. Islands stay close to you; the first ring of people starts well
-        /// beyond them, so a tree never lands on its island's name.
+        /// beyond them, so a tree never lands on its island.
         func reach(_ depth: Int) -> Double {
-            if depth <= 1 { return deepest <= 1 ? 0.6 : 0.28 }
-            return deepest <= 2 ? 0.8 : 0.58 + 0.42 * Double(depth - 2) / Double(deepest - 2)
+            if depth <= 1 { return deepest <= 1 ? 0.6 : 0.32 }
+            return deepest <= 2 ? 0.84 : 0.68 + 0.32 * Double(depth - 2) / Double(deepest - 2)
         }
         for id in made.keys where id != Self.you {
             let depth = made[id]!.depth, i = slot[id] ?? 0
@@ -120,9 +125,9 @@ struct PathGraph {
                 // Islands sit on a clean ring around you.
             } else if (kids[made[id]!.parent ?? ""] ?? []).count > 1, made[made[id]!.parent ?? ""]?.island != nil {
                 // People who share an island step in and out, so their name labels never share a line.
-                r *= i % 2 == 0 ? 1.1 : 0.9
+                r *= i % 2 == 0 ? 1.1 : 0.92
             } else {
-                // Further out, trails lean a little so they wind instead of running dead straight.
+                // Further out, branches lean a little so they wind instead of running dead straight.
                 a += (i % 2 == 0 ? 0.1 : -0.1) * (depth % 2 == 0 ? 1 : -1)
                 if depth < deepest { r *= 0.96 }
             }
@@ -141,31 +146,13 @@ struct PathGraph {
 
     func node(_ id: String) -> Node? { index[id].map { nodes[$0] } }
 
-    /// A node, everything on its trail back to you, and what branches straight off it.
+    /// A node, everything on its branch back to you, and what branches straight off it.
     func lit(by id: String) -> Set<String> {
         var out: Set<String> = [id]
         var at = id
         while let up = node(at)?.parent { out.insert(up); at = up }
         out.formUnion(children[id] ?? [])
         return out
-    }
-}
-
-/// A small island, the same slab the Forest tab draws, used as a branch point on the map.
-private struct IslandMark: View {
-    var width: CGFloat
-
-    var body: some View {
-        Canvas { ctx, size in
-            let w = size.width, h = w / 2, thick = size.height - h
-            let top = CGPoint(x: w / 2, y: 0), right = CGPoint(x: w, y: h / 2), bottom = CGPoint(x: w / 2, y: h), left = CGPoint(x: 0, y: h / 2)
-            func quad(_ pts: [CGPoint]) -> Path { var p = Path(); p.addLines(pts); p.closeSubpath(); return p }
-            func down(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: p.y + thick) }
-            ctx.fill(quad([left, bottom, down(bottom), down(left)]), with: .color(Theme.shore))
-            ctx.fill(quad([bottom, right, down(right), down(bottom)]), with: .color(Theme.shore.opacity(0.75)))
-            ctx.fill(quad([top, right, bottom, left]), with: .color(Theme.meadow))
-        }
-        .frame(width: width, height: width / 2 + width * 0.14)
     }
 }
 
@@ -240,21 +227,40 @@ struct PathsView: View {
 
         return ZStack {
             Canvas { ctx, _ in
-                for node in graph.nodes {
-                    guard let up = node.parent, let from = points[up], let to = points[node.id] else { continue }
-                    let on = lit?.contains(node.id) ?? false
+                // Branches, not roads: thin, tapering away from you, one quiet green.
+                func width(_ depth: Int) -> CGFloat { max(1.1, 3.4 * pow(0.72, CGFloat(depth))) * grow }
+                func branch(_ node: PathGraph.Node, thicker: CGFloat = 1) -> Path? {
+                    guard let up = node.parent, let from = points[up], let to = points[node.id] else { return nil }
                     let dx = to.x - from.x, dy = to.y - from.y
-                    // Each trail bows a little to one side.
+                    // Each branch bows a little to one side.
                     let bend: CGFloat = node.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 2 == 0 ? 0.14 : -0.14
-                    var trail = Path()
-                    trail.move(to: from)
-                    trail.addQuadCurve(to: to, control: CGPoint(x: (from.x + to.x) / 2 - dy * bend, y: (from.y + to.y) / 2 + dx * bend))
-                    ctx.stroke(trail, with: .color(on ? Theme.pine : Theme.shore.opacity(lit == nil ? 1 : 0.5)),
-                               style: StrokeStyle(lineWidth: (on ? 4 : 5) * grow, lineCap: .round))
-                    if !on {
-                        ctx.stroke(trail, with: .color(Theme.surface.opacity(lit == nil ? 0.7 : 0.3)),
-                                   style: StrokeStyle(lineWidth: 1.2 * grow, lineCap: .round, dash: [3 * grow, 6 * grow]))
+                    let mid = CGPoint(x: (from.x + to.x) / 2 - dy * bend, y: (from.y + to.y) / 2 + dx * bend)
+                    let w0 = width(node.depth - 1) * thicker, w1 = width(node.depth) * thicker
+                    var near: [CGPoint] = [], far: [CGPoint] = []
+                    for step in 0...16 {
+                        let t = CGFloat(step) / 16, u = 1 - t
+                        let x = u * u * from.x + 2 * u * t * mid.x + t * t * to.x
+                        let y = u * u * from.y + 2 * u * t * mid.y + t * t * to.y
+                        let tx = 2 * u * (mid.x - from.x) + 2 * t * (to.x - mid.x), ty = 2 * u * (mid.y - from.y) + 2 * t * (to.y - mid.y)
+                        let length = max(hypot(tx, ty), 0.001), half = (w0 + (w1 - w0) * t) / 2
+                        near.append(CGPoint(x: x - ty / length * half, y: y + tx / length * half))
+                        far.append(CGPoint(x: x + ty / length * half, y: y - tx / length * half))
                     }
+                    var path = Path()
+                    path.addLines(near + far.reversed())
+                    path.closeSubpath()
+                    return path
+                }
+                // The quiet ones go in one layer, so branches that overlap near you do not darken each other.
+                ctx.drawLayer { layer in
+                    layer.opacity = lit == nil ? 0.38 : 0.18
+                    for node in graph.nodes where !(lit?.contains(node.id) ?? false) {
+                        if let path = branch(node) { layer.fill(path, with: .color(Theme.pine)) }
+                    }
+                }
+                // The way back to you, and the first step out from what you tapped, in full colour.
+                for node in graph.nodes where lit?.contains(node.id) ?? false {
+                    if let path = branch(node, thicker: 1.5) { ctx.fill(path, with: .color(Theme.pine)) }
                 }
             }
             .opacity(shown ? 1 : 0)
@@ -307,11 +313,12 @@ struct PathsView: View {
                 .background(Theme.pine, in: Circle())
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
                 .position(p)
-        } else if node.island != nil {
-            let width = 40 * grow, height = width / 2 + width * 0.14
+        } else if let island = node.island {
+            // The island as it looks on the Forest tab, with its trees on it.
+            let tile = islandTile(island, width: 56 * grow)
             Button { withAnimation(.snappy) { selected = on ? nil : node.id } } label: {
-                VStack(spacing: -2) {
-                    IslandMark(width: width)
+                VStack(spacing: -3) {
+                    tile
                     Text(node.name).font(TextStyle.caption.font.weight(.semibold))
                         .foregroundStyle(on ? Theme.onAccent : Theme.pine).lineLimit(1).fixedSize()
                         .padding(.horizontal, 8).frame(height: labelHeight + 2)
@@ -322,8 +329,8 @@ struct PathsView: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("\(node.name) island")
-            // The trails meet in the middle of the island.
-            .position(x: p.x, y: p.y + (labelHeight) / 2 - height * 0.1)
+            // The branches meet in the middle of the island's ground.
+            .position(x: p.x, y: p.y + (tile.height - 3 + labelHeight + 2) / 2 - tile.groundMiddle)
         } else {
             let treeWidth = 30 * grow, treeHeight = treeWidth * 56 / 48
             Button { withAnimation(.snappy) { selected = on ? nil : node.id } } label: {
@@ -345,9 +352,13 @@ struct PathsView: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel(node.name)
-            // The trail ends at the foot of the tree, so the stack is centred a little above that point.
+            // The branch ends at the foot of the tree, so the stack is centred a little above that point.
             .position(x: p.x, y: p.y + (labelHeight - treeHeight) / 2)
         }
+    }
+
+    private func islandTile(_ island: Island, width: CGFloat) -> IslandTile {
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name) }, width: width, thickness: max(3, width * 0.08))
     }
 
     private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {
@@ -380,7 +391,7 @@ struct PathsView: View {
                 } else if let island = node.island {
                     NavigationLink(value: Route.island(island.id)) {
                         HStack(spacing: 12) {
-                            IslandMark(width: 36)
+                            islandTile(island, width: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(island.name).style(.headline)
                                 Text(line).style(.subhead, Theme.secondary)
