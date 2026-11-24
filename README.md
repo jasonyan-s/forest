@@ -36,7 +36,7 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Withering formula test | Built. Hello world → Withering formula: the formula, a date slider, every tree's numbers |
 | Frame-rate test | Built. Hello world → 150 trees, frame rate: the Forest map with 18, 60 or 150 trees and a live fps meter. Not yet run on a real phone |
 
-The Forest screen is a world, not a grid: islands sit in two loose, zigzagging columns, each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
+The Forest screen is a world, not a grid: islands are scattered with no rows or columns (they start on a sunflower spiral from the middle of the screen and push each other apart until none overlap; `ForestMap.slots`), each bobbing slightly over its shadow, and the whole world fits one screen at 1×. Each island is still a square grid of trees. The legend stays pinned above the tab bar.
 
 Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
