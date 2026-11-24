@@ -17,21 +17,41 @@ final class ForestStore {
     }
 
     /// 2 = the sample people say who introduced them, which is what Paths draws.
-    private static let dataVersion = 2
+    /// 3 = islands have a kind (friends, school, work), which the withering formula uses.
+    private static let dataVersion = 3
 
     @ObservationIgnored private let fileURL: URL
+    /// False for the made-up forest the 150-tree test runs on, which is never written to disk.
+    @ObservationIgnored private let persists: Bool
+
+    /// Days the withering test has moved the date forward. Never saved; 0 on every launch.
+    var dayShift = 0
+    /// "Now" for anything about tree health, so the test can show trees withering without changing the phone's date.
+    var today: Date { Date().addingTimeInterval(Double(dayShift) * 86_400) }
 
     init(fileName: String = "forest.json") {
         fileURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(fileName)
+        persists = true
         if let data = try? Data(contentsOf: fileURL), let snap = try? JSONDecoder().decode(Snapshot.self, from: data) {
             islands = snap.islands; people = snap.people; chats = snap.chats
-            if (snap.version ?? 1) < Self.dataVersion { addSampleIntroductions(); save() }
+            let saved = snap.version ?? 1
+            if saved < 2 { addSampleIntroductions() }
+            if saved < 3 { addSampleKinds() }
+            if saved < Self.dataVersion { save() }
         } else {
             reset()
         }
     }
 
+    /// A forest that lives only in memory, for the frame-rate test.
+    init(islands: [Island], people: [Person], chats: [Chat]) {
+        fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("forest-test.json")
+        persists = false
+        self.islands = islands; self.people = people; self.chats = chats
+    }
+
     func save() {
+        guard persists else { return }
         let snap = Snapshot(islands: islands, people: people, chats: chats, version: Self.dataVersion)
         if let data = try? JSONEncoder().encode(snap) { try? data.write(to: fileURL, options: .atomic) }
     }
@@ -45,7 +65,16 @@ final class ForestStore {
         }
     }
 
+    /// Islands saved before version 3 take the sample island's kind when the name matches; the rest stay "school".
+    private func addSampleKinds() {
+        let sample = SampleData.make().islands
+        for i in islands.indices {
+            if let match = sample.first(where: { $0.name == islands[i].name }) { islands[i].kind = match.kind }
+        }
+    }
+
     func reset() {
+        dayShift = 0
         let sample = SampleData.make()
         islands = sample.islands; people = sample.people; chats = sample.chats
         save()
@@ -79,20 +108,24 @@ final class ForestStore {
     }
 
     // MARK: Health model
-    // A tree is healthy until one check-in cadence has passed since the last debriefed chat,
-    // thirsty until two have passed, and withering after that. No chats yet means a sapling.
+    // The formula is `Withering` in Models.swift. No chats yet means a sapling.
 
-    func health(of person: Person, at now: Date = .now) -> Health {
-        guard let last = lastChat(with: person) else { return .sapling }
-        let days = now.timeIntervalSince(last.date) / 86_400
-        let ratio = days / Double(max(person.cadenceDays, 1))
-        if ratio <= 1 { return .healthy }
-        return ratio <= 2 ? .thirsty : .withering
+    func withering(for person: Person) -> Withering {
+        Withering(frequencyDays: person.cadenceDays, closeness: person.closeness, kind: island(person.islandID)?.kind ?? .school)
     }
 
-    func weeksQuiet(_ person: Person, at now: Date = .now) -> Int {
-        guard let last = lastChat(with: person) else { return 0 }
-        return Int(now.timeIntervalSince(last.date) / (7 * 86_400))
+    /// Days since the last debriefed chat, or nil if there has not been one.
+    func daysQuiet(_ person: Person) -> Double? {
+        lastChat(with: person).map { today.timeIntervalSince($0.date) / 86_400 }
+    }
+
+    func health(of person: Person) -> Health {
+        guard let days = daysQuiet(person) else { return .sapling }
+        return withering(for: person).health(daysQuiet: days)
+    }
+
+    func weeksQuiet(_ person: Person) -> Int {
+        Int((daysQuiet(person) ?? 0) / 7)
     }
 
     /// People whose trees need water, quietest first.
@@ -119,16 +152,18 @@ final class ForestStore {
         guard let p = people.firstIndex(where: { $0.id == personID }) else { return }
         let hasLeaf = !result.advice.trimmingCharacters(in: .whitespaces).isEmpty
         if hasLeaf {
-            people[p].leaves.append(Leaf(category: result.category, topic: result.topic, text: result.advice, date: .now, todos: result.nextSteps))
+            people[p].leaves.append(Leaf(category: result.category, topic: result.topic, text: result.advice, date: today, todos: result.nextSteps))
         }
         people[p].closeness = closeness
         people[p].cadenceDays = cadenceDays
         if let chatID, let c = chats.firstIndex(where: { $0.id == chatID }) {
             chats[c].debriefed = true
+            // A chat debriefed while the test date is moved forward counts as held on that date.
+            if dayShift != 0 { chats[c].date = today }
             chats[c].transcript = transcript
             chats[c].leafCount = hasLeaf ? 1 : 0
         } else {
-            chats.append(Chat(personID: personID, date: .now, kind: "Chat", debriefed: true, transcript: transcript, leafCount: hasLeaf ? 1 : 0))
+            chats.append(Chat(personID: personID, date: today, kind: "Chat", debriefed: true, transcript: transcript, leafCount: hasLeaf ? 1 : 0))
         }
         save()
     }
@@ -137,16 +172,16 @@ final class ForestStore {
         var person = person
         if let firstLeaf {
             person.leaves.append(firstLeaf)
-            chats.append(Chat(personID: person.id, date: .now, kind: "Met", place: person.met, debriefed: true, leafCount: 1))
+            chats.append(Chat(personID: person.id, date: today, kind: "Met", place: person.met, debriefed: true, leafCount: 1))
         }
         people.append(person)
         save()
     }
 
-    func addIsland(named name: String) {
+    func addIsland(named name: String, kind: IslandKind = .school) {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        islands.append(Island(name: trimmed))
+        islands.append(Island(name: trimmed, kind: kind))
         save()
     }
 

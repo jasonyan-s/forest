@@ -281,7 +281,9 @@ struct PathsView: View {
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.snappy) { selected = nil } }
-        .simultaneousGesture(
+        // High priority, so a drag that starts on an island or a tree pans the map instead of
+        // opening it when the finger lifts. A tap never moves 8 pt, so it still reaches the button.
+        .highPriorityGesture(
             DragGesture(minimumDistance: 8)
                 .updating($drag) { value, state, _ in state = value.translation }
                 .onEnded { value in

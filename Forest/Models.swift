@@ -43,6 +43,57 @@ enum Closeness: Int, Codable, CaseIterable, Identifiable {
         case .mentor: "Mentor"
         }
     }
+
+    /// How well the tie holds once a check-in is overdue. Someone you just met fades fast; a close friend waits.
+    var patience: Double {
+        switch self {
+        case .justMet: 0.6
+        case .knowABit: 0.8
+        case .friendly: 1.0
+        case .close: 1.2
+        case .mentor: 1.1
+        }
+    }
+}
+
+/// The kind of relationship an island holds. It sets how often a new tree there wants water,
+/// and how long its trees last once they are thirsty.
+enum IslandKind: String, Codable, CaseIterable, Identifiable {
+    case friends, school, work
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+
+    /// Days between check-ins a newly planted tree starts with.
+    var rhythmDays: Int { self == .friends ? 14 : 28 }
+
+    /// Friends drift quickly without contact; a work contact stays warm for longer.
+    var patience: Double {
+        switch self {
+        case .friends: 0.9
+        case .school: 1.0
+        case .work: 1.1
+        }
+    }
+}
+
+/// The withering formula (technical requirement 3), with the three things it depends on:
+/// how often you want to be in touch, how close you are, and what kind of relationship it is.
+///
+///     healthy    while days since the last chat ≤ frequency
+///     thirsty    until frequency × (1 + closeness patience × kind patience)
+///     withering  after that
+struct Withering {
+    var frequencyDays: Int
+    var closeness: Closeness
+    var kind: IslandKind
+
+    var thirstyAfter: Double { Double(max(frequencyDays, 1)) }
+    var witheringAfter: Double { thirstyAfter * (1 + closeness.patience * kind.patience) }
+
+    func health(daysQuiet: Double) -> Health {
+        if daysQuiet <= thirstyAfter { return .healthy }
+        return daysQuiet <= witheringAfter ? .thirsty : .withering
+    }
 }
 
 /// One leaf shape per category, from the AdviceTree leaf catalogue.
@@ -119,6 +170,19 @@ struct Chat: Identifiable, Codable, Hashable {
 struct Island: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
+    var kind: IslandKind = .school
+
+    init(id: UUID = UUID(), name: String, kind: IslandKind = .school) {
+        self.id = id; self.name = name; self.kind = kind
+    }
+
+    /// Islands saved before kinds existed have no "kind" key.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decodeIfPresent(IslandKind.self, forKey: .kind) ?? .school
+    }
 }
 
 /// What the AI (or the rules fallback) pulls out of a debrief.

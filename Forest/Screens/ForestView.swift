@@ -7,7 +7,6 @@ struct ForestView: View {
     @Environment(AppState.self) private var app
     @State private var query = ""
     @State private var namingIsland = false
-    @State private var islandName = ""
     @State private var showingHello = false
     @FocusState private var searchFocused: Bool
     @Namespace private var zoomSpace
@@ -54,7 +53,7 @@ struct ForestView: View {
                     ScrollView { results.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
                         .scrollDismissesKeyboard(.immediately)
                 } else {
-                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { islandName = ""; namingIsland = true }
+                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { namingIsland = true }
                 }
             }
             // The legend stays put above the tab bar instead of scrolling under it.
@@ -66,6 +65,10 @@ struct ForestView: View {
                                                    .init(color: Theme.mapGround, location: 1)], startPoint: .top, endPoint: .bottom)
                                 .padding(.top, -30).padding(.bottom, -TabBar.reserved)
                                 .allowsHitTesting(false)
+                                // The fade is for islands that slide under the legend when you zoom in.
+                                // At 1× everything fits above it, so it stays off and nothing looks washed out.
+                                .opacity(mapScale > 1.01 ? 1 : 0)
+                                .animation(.easeOut(duration: 0.2), value: mapScale > 1.01)
                         }
                 }
             }
@@ -76,11 +79,7 @@ struct ForestView: View {
             .background(Theme.mapGround)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes(zoom: zoomSpace)
-            .alert("New island", isPresented: $namingIsland) {
-                TextField("Name", text: $islandName)
-                Button("Cancel", role: .cancel) {}
-                Button("Add") { store.addIsland(named: islandName) }
-            }
+            .sheet(isPresented: $namingIsland) { NewIslandSheet() }
             .sheet(isPresented: $showingHello) { HelloView() }
         }
     }
@@ -107,6 +106,16 @@ struct ForestView: View {
                 }
             }
             Spacer()
+            // Only while the withering test has the date moved forward. Tap to come back to today.
+            if store.dayShift != 0 {
+                Button { withAnimation(.snappy) { store.dayShift = 0 } } label: {
+                    Label("+\(store.dayShift) days", systemImage: "xmark").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12).frame(height: 36).background(Theme.thirsty.opacity(0.35), in: Capsule())
+                }
+                .buttonStyle(PressStyle())
+                .padding(.top, 4)
+                .accessibilityLabel("Test date is \(store.dayShift) days ahead. Back to today")
+            }
             Menu {
                 Button("Hello world", systemImage: "hand.wave") { showingHello = true }
                 Button("Reset sample data", systemImage: "arrow.counterclockwise") { store.reset() }
@@ -183,25 +192,32 @@ struct ForestView: View {
     }
 }
 
-struct IslandCell: View {
+/// An island's trees on its tile. Equatable on what it is given, so while the map is being
+/// pinched or dragged (which changes neither) SwiftUI leaves every tree alone.
+struct IslandTrees: View, Equatable {
     @Environment(ForestStore.self) private var store
     var island: Island
     var width: CGFloat = 150
 
+    static func == (a: IslandTrees, b: IslandTrees) -> Bool { a.island == b.island && a.width == b.width }
+
     var body: some View {
-        let people = store.people(on: island)
-        VStack(spacing: -6) {
-            IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: width)
-            HStack(spacing: 6) {
-                Text(island.name).style(.callout)
-                Text("\(people.count)").style(.callout, Theme.secondary)
-            }
-            .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
-            .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name) }, width: width)
+    }
+}
+
+/// The name and head count under an island.
+struct IslandLabel: View {
+    var name: String
+    var count: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(name).style(.callout)
+            Text("\(count)").style(.callout, Theme.secondary)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(island.name), \(people.count) people")
+        .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
     }
 }
 
@@ -339,5 +355,51 @@ struct IslandView: View {
         guard let top else { return "No one yet" }
         let parts = top.name.split(separator: " ")
         return parts.count > 1 ? "\(parts[0]) \(parts[1].prefix(1))." : top.name
+    }
+}
+
+/// Name a new island and say what kind of relationships it holds.
+struct NewIslandSheet: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var kind: IslandKind = .school
+    @FocusState private var focused: Bool
+
+    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                Text("New island").style(.title)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Name").style(.footnote, Theme.secondary)
+                TextField("", text: $name).focused($focused)
+                    .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12).frame(minHeight: 36)
+                    .fieldFill()
+                    .accessibilityLabel("Name")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Kind").style(.footnote, Theme.secondary)
+                HStack(spacing: 8) {
+                    ForEach(IslandKind.allCases) { option in
+                        Chip(title: option.title, selected: kind == option) { kind = option }
+                    }
+                }
+            }
+            BigButton(title: "Add island") {
+                store.addIsland(named: name, kind: kind)
+                dismiss()
+            }
+            .disabled(!ready).opacity(ready ? 1 : 0.45)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.top, 20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.paper)
+        .presentationDetents([.height(330)])
+        .onAppear { focused = true }
     }
 }

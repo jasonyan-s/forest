@@ -156,7 +156,7 @@ struct DebriefView: View {
                 .scrollContentBackground(.hidden)
                 .padding(10)
                 .frame(maxHeight: 220)
-                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .fieldFill(radius: 16)
                 .accessibilityLabel("What you talked about")
             BigButton(title: "Sort it") { typing = false; sort(person) }
                 .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -246,7 +246,7 @@ struct DebriefView: View {
 
                 HStack {
                     SectionTitle("Water again in")
-                    Text("Next nudge \(Date().addingTimeInterval(Double(cadence) * 86_400).monthDay)").style(.footnote, Theme.secondary).fixedSize()
+                    Text("Next nudge \(store.today.addingTimeInterval(Double(cadence) * 86_400).monthDay)").style(.footnote, Theme.secondary).fixedSize()
                 }
                 Picker("Water again in", selection: $cadence) {
                     Text("2 weeks").tag(14)

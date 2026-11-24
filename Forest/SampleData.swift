@@ -4,8 +4,8 @@ import Foundation
 /// Dates are relative to today so the trees look the same whenever the app is first opened.
 enum SampleData {
     static func make() -> (islands: [Island], people: [Person], chats: [Chat]) {
-        let recruiting = Island(name: "Recruiting"), classes = Island(name: "Classes"), work = Island(name: "Work")
-        let travel = Island(name: "Travel"), clubs = Island(name: "Clubs")
+        let recruiting = Island(name: "Recruiting", kind: .work), classes = Island(name: "Classes"), work = Island(name: "Work", kind: .work)
+        let travel = Island(name: "Travel", kind: .friends), clubs = Island(name: "Clubs")
         var people: [Person] = []
         var chats: [Chat] = []
 

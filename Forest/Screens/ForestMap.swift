@@ -15,6 +15,12 @@ struct ForestMap: View {
     @GestureState private var drag: CGSize = .zero
     @State private var floating = false
     @State private var scaleSetByPinch = false
+    // Trees are laid out at `drawn`. While you pinch, or a zoom animates, each island is only scaled as a
+    // picture, which costs nothing per frame however many trees there are. Once the zoom settles the islands
+    // are laid out again at the new size, one per frame (`moved` counts them), so they turn sharp without a stutter.
+    @State private var drawn: CGFloat = 1
+    @State private var settlingTo: CGFloat = 1
+    @State private var moved = 0
 
     static let maxScale: CGFloat = 2.4
 
@@ -34,12 +40,24 @@ struct ForestMap: View {
                 ForEach(Array(store.islands.enumerated()), id: \.element.id) { index, island in
                     let slot = slots[index]
                     let width = slot.width * live
+                    let count = store.people(on: island).count
+                    let laidOut = slot.width * (index < moved ? settlingTo : drawn)
+                    let stretch = width / laidOut
                     ZStack {
                         Ellipse().fill(Theme.mapShade.opacity(0.55))
                             .frame(width: width * 0.78, height: width * 0.15)
                             .offset(y: width * 0.25)
                         NavigationLink(value: Route.island(island.id)) {
-                            IslandCell(island: island, width: width).matchedTransitionSource(id: island.id, in: zoomSpace)
+                            VStack(spacing: -6) {
+                                IslandTrees(island: island, width: laidOut).equatable()
+                                    .scaleEffect(stretch, anchor: .bottom)
+                                IslandLabel(name: island.name, count: count)
+                            }
+                            // The tile grows upward from its bottom edge; this keeps the whole cell centred on its spot.
+                            .offset(y: IslandTile.height(width: laidOut, count: count) * (stretch - 1) / 2)
+                            .matchedTransitionSource(id: island.id, in: zoomSpace)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(island.name), \(count) people")
                         }
                         .buttonStyle(PressStyle())
                         // Each island bobs a little, out of step with its neighbours.
@@ -51,13 +69,16 @@ struct ForestMap: View {
 
                 if let slot = slots.last {
                     Button(action: onNewIsland) {
-                        VStack(spacing: -6) {
-                            IslandTile(trees: [], width: slot.width * live).opacity(0.45)
-                            Label("New island", systemImage: "plus").font(TextStyle.callout.font).foregroundStyle(Theme.pine)
+                        // Smaller than a real island: it is an option, not a place.
+                        VStack(spacing: -4) {
+                            IslandTile(trees: [], width: slot.width * live * 0.6, thickness: 6).opacity(0.45)
+                            Label("New island", systemImage: "plus").font(TextStyle.footnote.font.weight(.medium)).foregroundStyle(Theme.pine)
                                 .lineLimit(1).fixedSize()
-                                .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
-                                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                                .padding(.horizontal, 10).frame(minHeight: 28).background(Theme.surface, in: Capsule())
+                                .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
                         }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle())
                     .position(place(slot.centre, at: live, shift: shift, in: size))
@@ -65,7 +86,9 @@ struct ForestMap: View {
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
-            .simultaneousGesture(
+            // High priority, so a drag that starts on an island or a tree pans the map instead of
+            // opening it when the finger lifts. A tap never moves 8 pt, so it still reaches the button.
+            .highPriorityGesture(
                 DragGesture(minimumDistance: 8)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
@@ -78,8 +101,9 @@ struct ForestMap: View {
                     .onEnded { value in
                         let next = min(max(scale * value.magnification, 1), Self.maxScale)
                         scaleSetByPinch = true
+                        // The zoom is already where the fingers left it, so only the pan eases back into bounds.
+                        scale = next
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
-                            scale = next
                             offset = clamped(offset, at: next, in: size)
                         }
                     }
@@ -96,6 +120,20 @@ struct ForestMap: View {
                 }
             }
             .onAppear { floating = true }
+            .task(id: scale) {
+                guard abs(scale - drawn) > 0.001 else { return }
+                // Wait for the zoom animation to finish before touching the layout.
+                try? await Task.sleep(for: .milliseconds(480))
+                guard !Task.isCancelled else { return }
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { settlingTo = scale; moved = 0 }
+                for done in 1...max(store.islands.count, 1) {
+                    withTransaction(quiet) { moved = done }
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+                withTransaction(quiet) { drawn = settlingTo; moved = 0 }
+            }
         }
     }
 
@@ -107,7 +145,8 @@ struct ForestMap: View {
         let count = store.islands.count + 1
         let rows = CGFloat((count + 1) / 2)
         let top: CGFloat = 14                                   // keeps the first row clear of the header's fade
-        let rowHeight = (size.height - top) / rows
+        let bottom: CGFloat = 12                                // and the last row's label clear of the legend
+        let rowHeight = (size.height - top - bottom) / rows
         // An island cell is about 0.86 × its width tall, plus 36 pt of slab edge and label.
         let base = min(size.width * 0.44, (rowHeight * 0.94 - 36) / 0.86)
         return (0..<count).map { i in

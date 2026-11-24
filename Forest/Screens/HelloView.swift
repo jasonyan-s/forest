@@ -1,10 +1,12 @@
 import SwiftUI
 
-// Technical requirements 1 and 2: "Hello world" and "Hello styles".
+// Technical requirements 1 and 2: "Hello world" and "Hello styles", plus the two tests in
+// TechTests.swift (the withering formula and the 150-tree frame rate).
 // Reached from the JY button on the Forest tab.
 
 struct HelloView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var stressing = false
 
     var body: some View {
         NavigationStack {
@@ -18,13 +20,25 @@ struct HelloView: View {
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .background(Theme.pine, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
+                .padding(.horizontal, Theme.gutter)
+                HStack(spacing: 10) {
+                    NavigationLink { WitheringTestView() } label: { testLabel("Withering formula") }
+                    Button { stressing = true } label: { testLabel("150 trees, frame rate") }
+                }
                 .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
             }
             .frame(maxWidth: .infinity)
             .background(Theme.paper)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .fullScreenCover(isPresented: $stressing) { StressTestView() }
         }
     }
+}
+
+private func testLabel(_ title: String) -> some View {
+    Text(title).font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .background(Theme.pineTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 }
 
 /// One of everything in the style guide: every colour, text style, icon, tree and leaf.

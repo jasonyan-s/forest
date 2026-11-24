@@ -137,6 +137,13 @@ extension View {
         font(style.font).foregroundStyle(color)
     }
 
+    /// A text box: the light surface colour with the faintest shadow, so it reads as somewhere to type
+    /// without being a dark slab on the page.
+    func fieldFill(radius: CGFloat = 12) -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: Color.black.opacity(0.04), radius: 4, y: 1)
+    }
+
     /// A card: surface fill and a soft shadow. No borders anywhere in this app.
     func card(radius: CGFloat = 20, fill: Color = Theme.surface) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))

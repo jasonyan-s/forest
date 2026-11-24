@@ -127,6 +127,12 @@ struct IslandTile: View {
     var thickness: CGFloat = 10
     private var treeWidth: CGFloat { min(a * 1.5, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
+    /// The height a tile of this width takes with this many trees, for callers that need it before building one.
+    static func height(width: CGFloat, count: Int, thickness: CGFloat = 10) -> CGFloat {
+        let n = max(2, Int(Double(count).squareRoot().rounded(.up)))
+        return min(width / CGFloat(2 * n) * 1.5, 110) * 0.95 + width / 2 + thickness
+    }
+
     /// The tile's full height, and how far down it the middle of the ground sits.
     var height: CGFloat { headroom + width / 2 + thickness }
     var groundMiddle: CGFloat { headroom + width / 4 }

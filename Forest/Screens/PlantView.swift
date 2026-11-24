@@ -79,7 +79,7 @@ struct PlantView: View {
                         .accessibilityLabel(recorder.isRecording ? "Stop recording" : "Record first leaf")
                     }
                     .padding(.leading, 12).padding(.trailing, 2)
-                    .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .fieldFill()
                 }
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
@@ -101,7 +101,7 @@ struct PlantView: View {
             content()
                 .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).frame(minHeight: 36)
-                .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .fieldFill()
                 .accessibilityLabel(label)
         }
     }
@@ -119,7 +119,9 @@ struct PlantView: View {
         guard let islandID else { return }
         if recorder.isRecording { toggleMic() }
         planting = true
-        let person = Person(name: name.trimmingCharacters(in: .whitespaces), role: "", islandID: islandID, closeness: closeness, met: met,
+        // A new tree starts on its island's rhythm: every two weeks for friends, monthly for school and work.
+        let person = Person(name: name.trimmingCharacters(in: .whitespaces), role: "", islandID: islandID, closeness: closeness,
+                            cadenceDays: store.island(islandID)?.kind.rhythmDays ?? 28, met: met,
                             introducedBy: introducedBy.trimmingCharacters(in: .whitespaces))
         let note = firstLeaf.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
