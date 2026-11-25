@@ -9,7 +9,8 @@ struct ForestMap: View {
     var zoomSpace: Namespace.ID
     @Binding var scale: CGFloat
     @Binding var offset: CGSize
-    var onNewIsland: () -> Void
+    /// Leave out where there is nothing to add an island to, and the button is not shown.
+    var onNewIsland: (() -> Void)?
 
     @GestureState private var pinch: CGFloat = 1
     @GestureState private var drag: CGSize = .zero
@@ -74,21 +75,13 @@ struct ForestMap: View {
                     .position(place(slot.centre, at: live, shift: shift, in: size))
                 }
 
-                if let slot = slots.last {
-                    Button(action: onNewIsland) {
-                        // Smaller than a real island: it is an option, not a place.
-                        VStack(spacing: -4) {
-                            IslandTile(trees: [], width: slot.width * live, thickness: 6).opacity(0.45)
-                            Label("New island", systemImage: "plus").font(TextStyle.footnote.font.weight(.medium)).foregroundStyle(Theme.pine)
-                                .lineLimit(1).fixedSize()
-                                .padding(.horizontal, 10).frame(minHeight: 28).background(Theme.surface, in: Capsule())
-                                .lift(.pill)
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                // An empty forest starts with one ghost island in the middle and the button under it.
+                if store.islands.isEmpty, let onNewIsland {
+                    VStack(spacing: 10) {
+                        IslandTile(trees: [], width: 120, thickness: 8).opacity(0.45)
+                        NewIslandButton(action: onNewIsland)
                     }
-                    .buttonStyle(PressStyle())
-                    .position(place(slot.centre, at: live, shift: shift, in: size))
+                    .position(x: size.width / 2, y: size.height / 2)
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -127,6 +120,12 @@ struct ForestMap: View {
                 }
             }
             .onAppear { floating = true }
+            // "New island" is an option, not a place: it stays in the corner while the world moves under it.
+            .overlay(alignment: .bottomTrailing) {
+                if !store.islands.isEmpty, let onNewIsland {
+                    NewIslandButton(action: onNewIsland).padding(.trailing, Theme.gutter - 6).padding(.bottom, 2)
+                }
+            }
             .task(id: scale) {
                 guard abs(scale - drawn) > 0.001 else { return }
                 // Wait for the zoom animation to finish before touching the layout.
@@ -146,7 +145,7 @@ struct ForestMap: View {
 
     // MARK: Layout
 
-    /// Where each island sits at 1×, plus one more, smaller, slot for "New island".
+    /// Where each island sits at 1×.
     /// The grouping itself is worked out in `IslandCluster`; it only changes when an island is added,
     /// renamed or grows, so it is kept between frames.
     private func slots(in size: CGSize) -> [Slot] {
@@ -155,7 +154,7 @@ struct ForestMap: View {
         let labels = zip(store.islands, people).map { CGFloat(40 + $0.name.count * 6 + String($1).count * 9) }
         let key = "\(size.width)x\(size.height):\(people):\(labels)"
         if cache.key == key { return cache.slots }
-        let top: CGFloat = 14, bottom: CGFloat = 12, side: CGFloat = 10   // clear of the header's fade, the legend and the edges
+        let top: CGFloat = 14, bottom: CGFloat = 48, side: CGFloat = 10   // clear of the header's fade, the New island button and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
         let slots = IslandCluster.place(people: people, labels: labels, in: area).map { Slot(centre: $0.centre, width: $0.width) }
         cache.key = key
@@ -177,7 +176,7 @@ struct ForestMap: View {
     private func nearestSlot(_ slots: [Slot], at scale: CGFloat, in size: CGSize) -> Slot? {
         let cx = size.width / 2, cy = size.height / 2, spread = spread(scale)
         let middle = CGPoint(x: cx - offset.width / spread, y: cy - offset.height / spread)
-        return slots.dropLast().min { hypot($0.centre.x - middle.x, $0.centre.y - middle.y) < hypot($1.centre.x - middle.x, $1.centre.y - middle.y) }
+        return slots.min { hypot($0.centre.x - middle.x, $0.centre.y - middle.y) < hypot($1.centre.x - middle.x, $1.centre.y - middle.y) }
     }
 
     /// Stops the pan once the outermost islands are fully in view, with a little room to spare.
@@ -188,5 +187,22 @@ struct ForestMap: View {
         let extra = size.width * 0.22 * (scale - spread) + 20
         let maxX = size.width * (spread - 1) / 2 + extra, maxY = size.height * (spread - 1) / 2 + extra
         return CGSize(width: min(max(offset.width, -maxX), maxX), height: min(max(offset.height, -maxY), maxY))
+    }
+}
+
+/// The one coloured control on the map, so it does not read as another island's name.
+private struct NewIslandButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("New island", systemImage: "plus").font(TextStyle.footnote.font.weight(.medium)).foregroundStyle(Theme.onAccent)
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.pine, in: Capsule())
+                .lift(.pill)
+                .frame(minHeight: 44).padding(.horizontal, 6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
     }
 }

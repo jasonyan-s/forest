@@ -6,8 +6,7 @@ import CoreGraphics
 /// The biggest island goes in the middle. Every other island, biggest first, is slid in from all
 /// sides until it almost touches the ones already there, and takes the spot nearest the middle.
 /// Spots that would line it up above or beside another island cost extra, so the group never
-/// turns into rows or columns. "New island" goes in last and prefers the lower edge. The whole
-/// group is then made as large as the screen allows.
+/// turns into rows or columns. The whole group is then made as large as the screen allows.
 ///
 /// Islands are packed by their real outline (trees, ground, label), not by a box around them,
 /// so a neighbour can tuck in beside a label. Nothing is random: the same forest on the same
@@ -18,25 +17,24 @@ enum IslandCluster {
         var width: CGFloat
     }
 
-    /// One spot per island, in the order given, plus a last, small one for "New island".
-    /// `labels` are the widths of the name pills under the islands.
+    /// One spot per island, in the order given. `labels` are the widths of the name pills under the islands.
     static func place(people: [Int], labels: [CGFloat], in area: CGRect) -> [Spot] {
         let W = Double(area.width), H = Double(area.height)
         guard W > 0, H > 0 else { return [] }
         let count = people.count
+        guard count > 0 else { return [] }
         // Trees are the same size everywhere, so an island with a 3 × 3 grid is bigger than one with 2 × 2.
         let relative = people.map { pow(Double(cells($0)) / 2, 0.75) }
-        let order = (0..<count).sorted { relative[$0] != relative[$1] ? relative[$0] > relative[$1] : $0 < $1 } + [count]
+        let order = (0..<count).sorted { relative[$0] != relative[$1] ? relative[$0] > relative[$1] : $0 < $1 }
 
         var unit = W * 0.42
         var last: (at: [Point], widths: [Double], box: (x0: Double, y0: Double, x1: Double, y1: Double))?
         for _ in 0..<14 {
-            let widths = relative.map { $0 * unit } + [unit * 0.42]
+            let widths = relative.map { $0 * unit }
             let outlines = (0..<count).map { Outline(island: widths[$0], people: people[$0], label: Double($0 < labels.count ? labels[$0] : 80)) }
-                + [Outline(newIsland: widths[count])]
             let at = pack(outlines, widths: widths, order: order, W: W, H: H)
             var box = (x0: Double.infinity, y0: Double.infinity, x1: -Double.infinity, y1: -Double.infinity)
-            for i in 0...count {
+            for i in 0..<count {
                 for p in outlines[i].points {
                     box.x0 = min(box.x0, at[i].x + p.x); box.x1 = max(box.x1, at[i].x + p.x)
                     box.y0 = min(box.y0, at[i].y + p.y); box.y1 = max(box.y1, at[i].y + p.y)
@@ -50,7 +48,7 @@ enum IslandCluster {
         guard let last else { return [] }
         // The group sits in the middle of the map.
         let dx = (W - (last.box.x1 - last.box.x0)) / 2 - last.box.x0, dy = (H - (last.box.y1 - last.box.y0)) / 2 - last.box.y0
-        return (0...count).map {
+        return (0..<count).map {
             Spot(centre: CGPoint(x: Double(area.minX) + last.at[$0].x + dx, y: Double(area.minY) + last.at[$0].y + dy), width: last.widths[$0])
         }
     }
@@ -64,13 +62,12 @@ enum IslandCluster {
 
     private static func cells(_ people: Int) -> Int { max(2, Int(Double(people).squareRoot().rounded(.up))) }
 
-    /// Puts each outline down in `order`, the first at the origin. The last outline is "New island".
+    /// Puts each outline down in `order`, the first at the origin.
     private static func pack(_ outlines: [Outline], widths: [Double], order: [Int], W: Double, H: Double) -> [Point] {
         var at = [Point](repeating: (0, 0), count: outlines.count)
         var placed: [Int] = []
         for i in order {
             guard !placed.isEmpty else { placed.append(i); continue }
-            let isNew = i == outlines.count - 1
             var best: (cost: Double, at: Point)?
             for j in placed {
                 for step in 0..<72 {
@@ -87,7 +84,6 @@ enum IslandCluster {
 
                     // Near the middle, a little taller than wide because the screen is.
                     var cost = pow(p.x / W, 2) + pow(p.y / (W * 1.15), 2)
-                    if isNew { cost -= 0.5 * p.y / H }
                     // Not straight above, below or beside another island.
                     for m in placed {
                         let size = (widths[i] + widths[m]) / 2
@@ -120,12 +116,6 @@ enum IslandCluster {
                 (w / 2, ground + w / 4), (shoulder, ground + w / 2 + 6), (half, h / 2),
                 (-half, h / 2), (-shoulder, ground + w / 2 + 6), (-w / 2, ground + w / 4),
             ])
-        }
-
-        /// The ghost tile with its "New island" button, which is wider than the tile.
-        init(newIsland w: Double) {
-            let h = max(w * 0.856 + 30, 44), half = max(49, w / 2)
-            self.init(hullOf: [(-half, -h / 2), (half, -h / 2), (half, h / 2), (-half, h / 2)])
         }
 
         /// Keeps only the corners on the outside, so the outline has no dents.

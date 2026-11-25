@@ -90,7 +90,7 @@ struct StressTestView: View {
                 .background(Theme.mapGround)
                 .zIndex(1)
 
-                ForestMap(zoomSpace: zoomSpace, scale: $scale, offset: $offset) {}
+                ForestMap(zoomSpace: zoomSpace, scale: $scale, offset: $offset)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { readout }
             .background(Theme.mapGround)
