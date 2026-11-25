@@ -188,7 +188,7 @@ struct PathsView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Paths").style(.largeTitle)
-                Text("\(store.people.count) people on \(store.islands.count) islands, \(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions")")
+                Text("\(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions") among \(store.people.count) people")
                     .style(.subhead, Theme.secondary)
             }
             Spacer()
@@ -374,7 +374,7 @@ struct PathsView: View {
     @ViewBuilder
     private func callout(_ graph: PathGraph) -> some View {
         if let id = selected, let node = graph.node(id) {
-            let line = story(node, graph)
+            let lines = story(node, graph)
             Group {
                 if let person = node.person {
                     NavigationLink(value: Route.person(person.id)) {
@@ -382,7 +382,7 @@ struct PathsView: View {
                             TreeView(health: store.health(of: person), width: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(person.name).style(.headline)
-                                if !line.isEmpty { Text(line).style(.subhead, Theme.secondary).multilineTextAlignment(.leading).lineLimit(2) }
+                                ForEach(lines, id: \.self) { Text($0).style(.subhead, Theme.secondary).multilineTextAlignment(.leading).lineLimit(2) }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
@@ -396,7 +396,7 @@ struct PathsView: View {
                             islandTile(island, width: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(island.name).style(.headline)
-                                Text(line).style(.subhead, Theme.secondary)
+                                ForEach(lines, id: \.self) { Text($0).style(.subhead, Theme.secondary) }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
@@ -407,7 +407,7 @@ struct PathsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(node.name).style(.headline)
-                        if !line.isEmpty { Text(line).style(.subhead, Theme.secondary) }
+                        ForEach(lines, id: \.self) { Text($0).style(.subhead, Theme.secondary) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
@@ -418,12 +418,10 @@ struct PathsView: View {
         }
     }
 
-    /// "Through Priya Raman. Introduced you to Grace"
-    private func story(_ node: PathGraph.Node, _ graph: PathGraph) -> String {
+    /// One fact per line: how they reached you, then who they brought. ["Through Priya Raman", "Introduced you to Grace"]
+    private func story(_ node: PathGraph.Node, _ graph: PathGraph) -> [String] {
         if let island = node.island {
-            let people = store.people(on: island)
-            let thirsty = people.filter { store.health(of: $0).needsWater }.count
-            return "\(people.count) \(people.count == 1 ? "person" : "people"), \(thirsty == 0 ? "all watered" : "\(thirsty) need water")"
+            return [store.waterLine(for: store.people(on: island))]
         }
         var parts: [String] = []
         if let person = node.person {
@@ -435,7 +433,7 @@ struct PathsView: View {
             let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0]
             parts.append("Introduced you to \(list)")
         }
-        return parts.joined(separator: ". ")
+        return parts
     }
 
     private func initials(_ name: String) -> String {

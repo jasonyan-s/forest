@@ -82,7 +82,7 @@ struct WaterView: View {
                         Text("\(store.weeksQuiet(person)) wks ago").style(.footnote, Theme.secondary)
                     }
                     if let upcoming {
-                        Text("\(upcoming.kind), \(upcoming.date.shortDay) at \(upcoming.date.clock)").style(.footnote, Theme.water)
+                        Text("\(upcoming.kind) on \(upcoming.date.shortDay) at \(upcoming.date.clock)").style(.footnote, Theme.water)
                     }
                     if let opener = store.opener(for: person) {
                         HStack(alignment: .top, spacing: 6) {
@@ -120,7 +120,7 @@ struct WaterView: View {
                             TreeView(health: store.health(of: person), width: 36)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(person.name).style(.headline)
-                                Text("\(chat.kind), \(chat.date.shortDay) at \(chat.date.clock)").style(.footnote, Theme.water)
+                                Text("\(chat.kind) on \(chat.date.shortDay) at \(chat.date.clock)").style(.footnote, Theme.water)
                                 if let opener = store.opener(for: person) {
                                     HStack(alignment: .top, spacing: 6) {
                                         LeafIcon(category: opener.category, size: 18)

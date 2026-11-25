@@ -18,8 +18,8 @@ final class ForestStore {
 
     /// 2 = the sample people say who introduced them, which is what Paths draws.
     /// 3 = islands have a kind (friends, school, work), which the withering formula uses.
-    /// 4 = roles read "Engineer, Stripe, New York", with commas instead of a dot.
-    private static let dataVersion = 4
+    /// 4, 5 = the sample people's roles read as phrases ("Software Engineer at Stripe, New York"), not a dotted list.
+    private static let dataVersion = 5
 
     @ObservationIgnored private let fileURL: URL
     /// False for the made-up forest the 150-tree test runs on, which is never written to disk.
@@ -38,7 +38,7 @@ final class ForestStore {
             let saved = snap.version ?? 1
             if saved < 2 { addSampleIntroductions() }
             if saved < 3 { addSampleKinds() }
-            if saved < 4 { for i in people.indices { people[i].role = people[i].role.replacingOccurrences(of: " · ", with: ", ") } }
+            if saved < 5 { rephraseSampleRoles() }
             if saved < Self.dataVersion { save() }
         } else {
             reset()
@@ -72,6 +72,28 @@ final class ForestStore {
         let sample = SampleData.make().islands
         for i in islands.indices {
             if let match = sample.first(where: { $0.name == islands[i].name }) { islands[i].kind = match.kind }
+        }
+    }
+
+    /// The sample people take the sample's current wording for their role. Anyone you planted keeps theirs,
+    /// with any dot separator turned into a comma.
+    private func rephraseSampleRoles() {
+        let sample = SampleData.make().people
+        for i in people.indices {
+            if let match = sample.first(where: { $0.name == people[i].name }) { people[i].role = match.role }
+            else { people[i].role = people[i].role.replacingOccurrences(of: " · ", with: ", ") }
+        }
+    }
+
+    /// How an island, or any group of people, is doing for water, as a phrase: "2 of 6 need water", "All 6 watered".
+    func waterLine(for group: [Person]) -> String {
+        let thirsty = group.filter { health(of: $0).needsWater }.count
+        switch (group.count, thirsty) {
+        case (0, _): return "No one here yet"
+        case (1, 0): return "Watered"
+        case (1, _): return "Needs water"
+        case (let all, 0): return "All \(all) watered"
+        case (let all, let dry): return "\(dry) of \(all) \(dry == 1 ? "needs" : "need") water"
         }
     }
 

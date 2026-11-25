@@ -88,8 +88,9 @@ struct ForestView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Forest").style(.largeTitle)
-                HStack(spacing: 4) {
-                    Text("\(store.people.count) people on \(store.islands.count) islands,").style(.subhead, Theme.secondary)
+                // Two separate things side by side: a count, and a link. No punctuation holding them together.
+                HStack(spacing: 10) {
+                    Text("\(store.people.count) people on \(store.islands.count) islands").style(.subhead, Theme.secondary)
                     let thirsty = store.needWater.count
                     if thirsty > 0 {
                         Button { app.tab = .water } label: {
@@ -252,7 +253,6 @@ struct IslandView: View {
     var body: some View {
         let island = store.island(islandID) ?? Island(name: "")
         let people = store.people(on: island)
-        let thirsty = people.filter { store.health(of: $0).needsWater }.count
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -260,7 +260,7 @@ struct IslandView: View {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(island.name).style(.title)
-                        Text("\(people.count) people, \(thirsty == 0 ? "all watered" : "\(thirsty) need water")").style(.subhead, Theme.secondary)
+                        Text(store.waterLine(for: people)).style(.subhead, Theme.secondary)
                     }
                     Spacer()
                     ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
@@ -333,10 +333,10 @@ struct IslandView: View {
     }
 
     private func caption(for person: Person) -> String {
-        let health = store.health(of: person)
-        guard store.lastChat(with: person) != nil else { return "Sapling, no chats yet" }
+        // The tree beside this line already shows the health, so the line says only what the tree cannot.
+        guard store.lastChat(with: person) != nil else { return "No chats yet" }
         let weeks = store.weeksQuiet(person)
-        return "\(health.title), last chat \(weeks == 0 ? "this week" : "\(weeks) wks ago")"
+        return "Last chat \(weeks == 0 ? "this week" : "\(weeks) wks ago")"
     }
 
     private func chatsThisTerm(_ people: [Person]) -> Int {

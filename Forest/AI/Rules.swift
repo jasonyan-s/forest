@@ -73,10 +73,9 @@ enum Rules {
             default: add("\(leaf.topic) came up last time. What has changed since?")
             }
         }
-        // "Software Engineer, Stripe, New York" → "Stripe"
-        let parts = person.role.split(separator: ",", maxSplits: 1)
-        if parts.count == 2, let place = parts[1].split(whereSeparator: { $0 == "," || $0 == "·" }).first?.trimmingCharacters(in: .whitespaces), !place.isEmpty {
-            add("What is keeping you busy at \(place) these days?")
+        // "Software Engineer at Stripe, New York" → "Stripe"; "Founder of Loop, Philadelphia" → "Loop"
+        if let found = person.role.firstMatch(of: /\ (?:at|of) ([^,]+)/) {
+            add("What is keeping you busy at \(String(found.1)) these days?")
         }
         add("What has been the best part of your week?")
         add("What are you looking forward to this month?")

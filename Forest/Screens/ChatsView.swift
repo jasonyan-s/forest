@@ -55,7 +55,11 @@ struct ChatsView: View {
     private func pending(_ chat: Chat, _ person: Person) -> some View {
         HStack(spacing: 10) {
             PersonRowLabel(person: person, health: store.health(of: person)) {
-                Text("\(detail(chat)), \(chat.date.clock)").style(.subhead, Theme.secondary)
+                // When, then what: two pieces in two colours instead of one line glued with punctuation.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(chat.date.clock).style(.subhead, Theme.ink)
+                    Text(detail(chat)).style(.subhead, Theme.secondary).lineLimit(1)
+                }
             }
             Button { app.debrief = DebriefTarget(personID: person.id, chatID: chat.id) } label: {
                 HStack(spacing: 6) {

@@ -75,7 +75,11 @@ struct HelloStylesView: View {
                 ForEach(TextStyle.allCases, id: \.self) { style in
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Water this week").style(style)
-                        Text("\(style.label), \(Int(style.size)) pt\(style.usesBundledFont ? "" : ", system fallback")").style(.caption, Theme.secondary)
+                        HStack(spacing: 8) {
+                            Text(style.label).style(.caption, Theme.secondary)
+                            Spacer()
+                            Text("\(Int(style.size)) pt\(style.usesBundledFont ? "" : " (system font)")").style(.caption, Theme.secondary)
+                        }
                     }
                 }
 

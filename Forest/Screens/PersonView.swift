@@ -460,10 +460,11 @@ struct TodoSheet: View {
                                     Text(row.todo.text).style(.body, row.todo.done ? Theme.secondary : Theme.ink).multilineTextAlignment(.leading)
                                     HStack(spacing: 4) {
                                         LeafIcon(category: row.leaf.category, size: 14)
-                                        Text("\(row.leaf.topic), \(row.leaf.date.monthDay)").style(.footnote, Theme.secondary)
+                                        Text(row.leaf.topic).style(.footnote, Theme.secondary)
                                     }
                                 }
                                 Spacer()
+                                Text(row.leaf.date.monthDay).style(.footnote, Theme.secondary)
                             }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())

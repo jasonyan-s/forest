@@ -206,8 +206,8 @@ struct WitheringTestView: View {
             TreeView(health: health, width: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.name).style(.callout)
-                Text("Every \(w.frequencyDays) d, \(person.closeness.title), \(island.kind.title)").style(.footnote, Theme.secondary)
-                Text("Thirsty after \(Int(w.thirstyAfter)) d, withers after \(Int(w.witheringAfter.rounded())) d").style(.footnote, Theme.secondary)
+                Text("\(person.closeness.title) on a \(island.kind.title.lowercased()) island, every \(w.frequencyDays) days").style(.footnote, Theme.secondary)
+                Text("Thirsty after day \(Int(w.thirstyAfter)) and withering after day \(Int(w.witheringAfter.rounded()))").style(.footnote, Theme.secondary)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {

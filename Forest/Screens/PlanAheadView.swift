@@ -20,7 +20,7 @@ struct PlanAheadView: View {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Plan ahead").style(.largeTitle)
-                        Text(next.map { "\($0.kind) with \(person.firstName), \($0.date.shortDay) at \($0.date.clock)" } ?? "With \(person.firstName)")
+                        Text(next.map { "\($0.kind) with \(person.firstName) on \($0.date.shortDay) at \($0.date.clock)" } ?? "With \(person.firstName)")
                             .style(.subhead, Theme.secondary)
                     }
 
@@ -59,10 +59,11 @@ struct PlanAheadView: View {
                                         Text(todo.text).style(.body).multilineTextAlignment(.leading)
                                         HStack(spacing: 4) {
                                             LeafIcon(category: leaf.category, size: 14)
-                                            Text("\(leaf.category.title), \(leaf.date.monthDay)").style(.footnote, Theme.secondary)
+                                            Text(leaf.category.title).style(.footnote, Theme.secondary)
                                         }
                                     }
                                     Spacer()
+                                    Text(leaf.date.monthDay).style(.footnote, Theme.secondary)
                                 }
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())

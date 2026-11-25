@@ -35,7 +35,11 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
 
 ## How this app answers the avoid lists
 
-- No dot separators in the UI: commas, "at", or two pieces of text in different weights.
+- No dot separators in the UI, and no comma swapped in for the dot either (Jason, 2026-11-25: "i dont like how you just replaced tiny dots with commas"). A dotted line is several facts crammed into one string, so fix the cramming:
+  - make the facts separate pieces of text, told apart by position, colour or weight ("18 people on 5 islands" beside a "5 need water" link; a time in ink before the place in grey; a date at the far end of the row);
+  - or say it as a phrase ("1 of 6 needs water", "Coffee with Daniel on Tue, 24 Nov at 1:13 pm", "Software Engineer at Stripe, New York");
+  - or drop what the row already shows (a tree shows health, so its caption says only "Last chat 5 wks ago").
+  Commas stay only where ordinary writing has them: dates and place names.
 - No cream: the page is a green-tinted off-white, cards are white.
 - No sparkle icon and no italic serif; quotes are upright body text.
 - A card is for one thing you can pick up (a leaf, a person's summary). Lists of rows share one surface (`RowGroup`).
