@@ -120,10 +120,10 @@ struct ForestMap: View {
                 }
             }
             .onAppear { floating = true }
-            // "New island" is an option, not a place: it stays in the corner while the world moves under it.
-            .overlay(alignment: .bottomTrailing) {
+            // "New island" is an option, not a place: it stays at the bottom, in the middle, while the world moves under it.
+            .overlay(alignment: .bottom) {
                 if !store.islands.isEmpty, let onNewIsland {
-                    NewIslandButton(action: onNewIsland).padding(.trailing, Theme.gutter - 6).padding(.bottom, 2)
+                    NewIslandButton(action: onNewIsland).padding(.bottom, 2)
                 }
             }
             .task(id: scale) {
