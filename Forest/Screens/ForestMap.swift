@@ -45,7 +45,7 @@ struct ForestMap: View {
 
             ZStack {
                 ForEach(Array(store.islands.enumerated()), id: \.element.id) { index, island in
-                    let slot = slots[index]
+                    let slot = index < slots.count ? slots[index] : Slot(centre: CGPoint(x: size.width / 2, y: size.height / 2), width: 100)
                     let width = slot.width * live
                     let count = store.people(on: island).count
                     let laidOut = slot.width * (index < moved ? settlingTo : drawn)
@@ -147,70 +147,18 @@ struct ForestMap: View {
     // MARK: Layout
 
     /// Where each island sits at 1×, plus one more, smaller, slot for "New island".
-    ///
-    /// No rows and no columns. Islands start on a sunflower spiral out from the middle of the screen
-    /// (each one a golden angle round from the last), then push each other apart until none overlap,
-    /// staying inside the screen. If they cannot all fit, every island shrinks a little and it tries again.
-    /// Nothing here is random, so islands keep their places between launches.
+    /// The scatter itself is worked out in `IslandScatter`; it only changes when an island is added
+    /// or grows, so it is kept between frames.
     private func slots(in size: CGSize) -> [Slot] {
         let people = store.islands.map { store.people(on: $0).count }
         let key = "\(size.width)x\(size.height):\(people)"
         if cache.key == key { return cache.slots }
-
-        let count = people.count + 1
-        let top: CGFloat = 14, bottom: CGFloat = 12, side: CGFloat = 10    // clear of the header's fade, the legend and the edges
+        let top: CGFloat = 14, bottom: CGFloat = 12, side: CGFloat = 10   // clear of the header's fade, the legend and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
-        // Fuller islands are a little bigger; "New island" is an option, not a place, so it is the smallest.
-        let relative: [CGFloat] = (0..<count).map { $0 < people.count ? 0.78 + 0.22 * min(CGFloat(people[$0]), 8) / 8 : 0.5 }
-
-        // Small enough that an island can sit in the middle of the screen with others either side of it,
-        // above and below. Any bigger and a phone only has room for two columns.
-        var base = min(size.width * 0.37, area.height * 0.3)
-        var best: [Slot] = []
-        for _ in 0..<16 {
-            let widths = relative.map { $0 * base }
-            // Each island claims an oval: its width across, and its trees, slab and label down.
-            let rx = widths.map { $0 * 0.54 }, ry = widths.map { ($0 * 0.86 + 36) * 0.5 }
-            var at: [CGPoint] = (0..<count).map { i in
-                let r = (Double(i) + 0.6) / Double(count), angle = Double(i) * 2.399_963 + 2.2
-                return CGPoint(x: area.midX + cos(angle) * r.squareRoot() * (area.width / 2 - rx[i]),
-                               y: area.midY + sin(angle) * r.squareRoot() * (area.height / 2 - ry[i]))
-            }
-            // A spiral bunches in the middle of a tall screen. Keep each island's side of the screen, but
-            // spread them down the whole height in the order the spiral put them, so the top and bottom are used.
-            let order = (0..<count).sorted { at[$0].y < at[$1].y }
-            for (rank, i) in order.enumerated() {
-                let spread = area.minY + ry[i] + (area.height - ry[i] * 2) * CGFloat(rank) / CGFloat(max(count - 1, 1))
-                at[i].y = at[i].y * 0.5 + spread * 0.5
-            }
-            var worst: CGFloat = 0
-            for _ in 0..<160 {
-                worst = 0
-                for i in 0..<count {
-                    for j in (i + 1)..<max(count, i + 1) {
-                        // Two islands on exactly the same spot still need a direction to part in.
-                        let dx = at[j].x - at[i].x, dy = at[j] == at[i] ? 0.5 : at[j].y - at[i].y
-                        let d = hypot(dx / (rx[i] + rx[j]), dy / (ry[i] + ry[j]))
-                        guard d < 1 else { continue }
-                        worst = max(worst, 1 - d)
-                        let move = (1 - d) / (2 * max(d, 0.05)) * 0.7
-                        at[i].x -= dx * move; at[i].y -= dy * move
-                        at[j].x += dx * move; at[j].y += dy * move
-                    }
-                }
-                for i in 0..<count {
-                    at[i].x = min(max(at[i].x, area.minX + rx[i]), area.maxX - rx[i])
-                    at[i].y = min(max(at[i].y, area.minY + ry[i]), area.maxY - ry[i])
-                }
-                if worst < 0.02 { break }
-            }
-            best = (0..<count).map { Slot(centre: at[$0], width: widths[$0]) }
-            if worst < 0.03 { break }
-            base *= 0.94
-        }
+        let slots = IslandScatter.place(people: people, in: area).map { Slot(centre: $0.centre, width: $0.width) }
         cache.key = key
-        cache.slots = best
-        return best
+        cache.slots = slots
+        return slots
     }
 
     /// How far apart islands move as you zoom. Less than the zoom itself, so islands grow
