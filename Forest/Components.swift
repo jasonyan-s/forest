@@ -207,7 +207,7 @@ struct Chip: View {
                 Text(title).font(TextStyle.callout.font)
             }
             .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
-            .padding(.horizontal, 16).frame(minHeight: 40)
+            .padding(.horizontal, 16).frame(minHeight: 36)
             .background(selected ? tint : Theme.sunken, in: Capsule())
         }
         .buttonStyle(PressStyle())
@@ -229,7 +229,7 @@ struct BigButton: View {
                 Text(title).font(TextStyle.headline.font)
             }
             .foregroundStyle(Theme.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .frame(maxWidth: .infinity, minHeight: 46)
             .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(PressStyle())
@@ -258,7 +258,7 @@ struct ZoomControl: View {
             button("plus", "Zoom in", canZoomIn, zoomIn)
         }
         .background(Theme.surface, in: Capsule())
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
+        .lift(.pill)
     }
 
     private func button(_ symbol: String, _ label: String, _ enabled: Bool, _ action: @escaping () -> Void) -> some View {
@@ -309,6 +309,8 @@ struct SectionTitle: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).style(.headline).frame(maxWidth: .infinity, alignment: .leading)
+            // A heading belongs to what follows it, so it sits further from what came before.
+            .padding(.top, 10)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -342,4 +344,24 @@ extension Date {
     var shortDay: String { formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
     var monthDay: String { formatted(.dateTime.month(.abbreviated).day()) }
     var clock: String { formatted(date: .omitted, time: .shortened) }
+}
+
+/// Rows that belong together share one surface with a faint line between them, instead of a card each.
+/// A card is for one thing you can pick up (a leaf, a person's summary); a list is a list.
+struct RowGroup<Item, Row: View>: View {
+    var items: [Item]
+    @ViewBuilder var row: (Item) -> Row
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 { Rectangle().fill(Theme.sunken).frame(height: 1).padding(.leading, 14) }
+                row(item)
+            }
+        }
+        // Clipped, so a row that tints itself when picked keeps the group's corners.
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .lift(.card)
+    }
 }

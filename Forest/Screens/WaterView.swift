@@ -4,6 +4,7 @@ import SwiftUI
 
 struct WaterView: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @State private var picked: Set<UUID> = []
     @State private var islandFilter: UUID?
     @State private var justAdded: [Chat] = []
@@ -49,7 +50,7 @@ struct WaterView: View {
                         }
                     }
                 }
-                ForEach(shown) { person in row(person) }
+                if !shown.isEmpty { RowGroup(items: shown) { person in row(person) } }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
@@ -78,10 +79,10 @@ struct WaterView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(person.name).style(.headline)
-                        Text("\(store.weeksQuiet(person)) wks quiet").style(.footnote, Theme.secondary)
+                        Text("\(store.weeksQuiet(person)) wks ago").style(.footnote, Theme.secondary)
                     }
                     if let upcoming {
-                        Text("\(upcoming.kind) · \(upcoming.date.shortDay) · \(upcoming.date.clock)").style(.footnote, Theme.water)
+                        Text("\(upcoming.kind), \(upcoming.date.shortDay) at \(upcoming.date.clock)").style(.footnote, Theme.water)
                     }
                     if let opener = store.opener(for: person) {
                         HStack(alignment: .top, spacing: 6) {
@@ -100,7 +101,8 @@ struct WaterView: View {
                 }
             }
             .padding(14)
-            .card(fill: on ? Theme.waterTint : Theme.surface)
+            .background(on ? Theme.waterTint : Theme.surface)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -112,13 +114,13 @@ struct WaterView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header("On your calendar")
-                ForEach(justAdded) { chat in
+                RowGroup(items: justAdded) { chat in
                     if let person = store.person(chat.personID) {
                         HStack(spacing: 12) {
                             TreeView(health: store.health(of: person), width: 36)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(person.name).style(.headline)
-                                Text("\(chat.kind) · \(chat.date.shortDay) · \(chat.date.clock)").style(.footnote, Theme.water)
+                                Text("\(chat.kind), \(chat.date.shortDay) at \(chat.date.clock)").style(.footnote, Theme.water)
                                 if let opener = store.opener(for: person) {
                                     HStack(alignment: .top, spacing: 6) {
                                         LeafIcon(category: opener.category, size: 18)
@@ -128,14 +130,14 @@ struct WaterView: View {
                             }
                             Spacer()
                         }
-                        .padding(14).card()
+                        .padding(14)
                     }
                 }
             }
             .padding(.horizontal, Theme.gutter)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            BigButton(title: "Done", tint: Theme.water) { withAnimation { justAdded = [] } }
+            BigButton(title: "Back to this week", tint: Theme.water) { withAnimation { justAdded = [] } }
                 .padding(.horizontal, Theme.gutter).padding(.vertical, 8)
         }
     }
@@ -150,6 +152,8 @@ struct WaterView: View {
                 TreeView(health: .healthy, width: 96)
                 Text("Everyone's watered").style(.title)
                 Text("Next check \(nextMonday.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))").style(.subhead, Theme.secondary)
+                BigButton(title: "Plant a new tree") { app.planting = true }
+                    .padding(.horizontal, 48).padding(.top, 8)
             }
             Spacer()
             Spacer()

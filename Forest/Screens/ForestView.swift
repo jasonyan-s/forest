@@ -89,15 +89,12 @@ struct ForestView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Forest").style(.largeTitle)
                 HStack(spacing: 4) {
-                    Text("\(store.people.count) people on \(store.islands.count) islands ·").style(.subhead, Theme.secondary)
+                    Text("\(store.people.count) people on \(store.islands.count) islands,").style(.subhead, Theme.secondary)
                     let thirsty = store.needWater.count
                     if thirsty > 0 {
                         Button { app.tab = .water } label: {
-                            HStack(spacing: 2) {
-                                Text("\(thirsty) need water")
-                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                            }
-                            .font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.water)
+                            Text("\(thirsty) need water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.water)
+                                .frame(minHeight: 24).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     } else {
@@ -175,8 +172,12 @@ struct ForestView: View {
             if !typed.isEmpty {
                 Text(found.isEmpty ? "No trees mention “\(typed)”" : "\(found.count) \(found.count == 1 ? "tree mentions" : "trees mention") “\(typed)”")
                     .style(.headline)
+                if found.isEmpty {
+                    BigButton(title: "Plant a new tree") { query = ""; searchFocused = false; app.planting = true }
+                }
             }
-            ForEach(found, id: \.person.id) { match in
+            if !found.isEmpty {
+              RowGroup(items: found) { match in
                 NavigationLink(value: Route.person(match.person.id)) {
                     HStack {
                         PersonRowLabel(person: match.person, health: store.health(of: match.person)) {
@@ -184,9 +185,10 @@ struct ForestView: View {
                         }
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
                     }
-                    .padding(14).card()
+                    .padding(14).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+              }
             }
         }
     }
@@ -217,7 +219,7 @@ struct IslandLabel: View {
             Text("\(count)").style(.callout, Theme.secondary)
         }
         .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        .lift(.pill)
     }
 }
 
@@ -258,7 +260,7 @@ struct IslandView: View {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(island.name).style(.title)
-                        Text("\(people.count) people · \(thirsty == 0 ? "all watered" : "\(thirsty) need water")").style(.subhead, Theme.secondary)
+                        Text("\(people.count) people, \(thirsty == 0 ? "all watered" : "\(thirsty) need water")").style(.subhead, Theme.secondary)
                     }
                     Spacer()
                     ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
@@ -301,13 +303,15 @@ struct IslandView: View {
                         .onEnded { value in withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(max(zoom * value.magnification, 1), 2.2) } }
                 )
 
-                HStack(spacing: 12) {
-                    stat("\(chatsThisTerm(people))", "chats this term")
-                    stat(mostWatered(people), "most watered")
+                // Two facts about the island, said plainly. They were two stat tiles; they did not need boxes.
+                if !people.isEmpty {
+                    let chats = chatsThisTerm(people)
+                    Text("\(chats) \(chats == 1 ? "chat" : "chats") this term. \(mostWatered(people)) is the most watered.")
+                        .style(.subhead, Theme.secondary)
                 }
 
                 SectionTitle("People")
-                ForEach(people) { person in
+                RowGroup(items: people) { person in
                     NavigationLink(value: Route.person(person.id)) {
                         HStack {
                             PersonRowLabel(person: person, health: store.health(of: person)) {
@@ -315,7 +319,7 @@ struct IslandView: View {
                             }
                             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
                         }
-                        .padding(14).card()
+                        .padding(14).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -330,18 +334,9 @@ struct IslandView: View {
 
     private func caption(for person: Person) -> String {
         let health = store.health(of: person)
-        guard store.lastChat(with: person) != nil else { return "Sapling · no chats yet" }
+        guard store.lastChat(with: person) != nil else { return "Sapling, no chats yet" }
         let weeks = store.weeksQuiet(person)
-        return "\(health.title) · last chat \(weeks == 0 ? "this week" : "\(weeks) wks ago")"
-    }
-
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).style(.number).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).style(.subhead, Theme.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).card()
+        return "\(health.title), last chat \(weeks == 0 ? "this week" : "\(weeks) wks ago")"
     }
 
     private func chatsThisTerm(_ people: [Person]) -> Int {

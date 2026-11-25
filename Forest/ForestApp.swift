@@ -161,13 +161,13 @@ struct TabBar: View {
                 ZStack {
                     if active { Circle().fill(Theme.waterTint).frame(width: 68, height: 68) }
                     Circle().fill(Theme.water).frame(width: 56, height: 56)
-                        .shadow(color: Theme.water.opacity(0.3), radius: 8, y: 4)
+                        .lift(.floating)
                     Image("icon-watering-can").renderingMode(.template).foregroundStyle(Theme.onAccent)
                 }
                 .frame(width: 68, height: 44, alignment: .bottom)
                 .overlay(alignment: .topTrailing) {
                     if count > 0 {
-                        Text("\(count)").font(TextStyle.caption.font.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Text("\(count)").font(TextStyle.caption.font.weight(.semibold)).foregroundStyle(Theme.onThirsty)
                             .frame(minWidth: 20, minHeight: 20).background(Theme.thirsty, in: Circle())
                             .offset(x: -2, y: -22)
                     }

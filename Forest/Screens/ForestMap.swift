@@ -82,7 +82,7 @@ struct ForestMap: View {
                             Label("New island", systemImage: "plus").font(TextStyle.footnote.font.weight(.medium)).foregroundStyle(Theme.pine)
                                 .lineLimit(1).fixedSize()
                                 .padding(.horizontal, 10).frame(minHeight: 28).background(Theme.surface, in: Capsule())
-                                .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+                                .lift(.pill)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())

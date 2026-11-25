@@ -99,3 +99,7 @@ Technical requirement 2 asks for pinch, zoom and pan at 60 fps or better. JY →
 While you pinch, or a zoom animates, each island is scaled as a picture; the trees are laid out again at the new size only once the zoom settles, one island per frame (`ForestMap`). Before this, every tree was laid out again on every frame of a pinch.
 
 Measured in the simulator only: panning 150 trees held 60 fps with no frame over 17 ms. Pinch readings in the simulator are not trustworthy: scripted touches stall it for up to half a second even with 18 trees. **Run the meter on the demo phone before the demo.**
+
+## Design checklist
+
+`docs/design-checklist.md` holds the three lists the UI is checked against (practical tips to follow, and two lists of tells to avoid), with how each applies here. The 2026-11-25 pass changed the palette from cream to green-tinted neutrals, layered the shadows, made running text regular weight, removed dot separators, the sparkle icon and the italic serif, grouped list rows on shared surfaces, and gave empty states an action.

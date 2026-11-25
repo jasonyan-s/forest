@@ -1,0 +1,44 @@
+# Design checklist
+
+Three lists Jason gave on 2026-11-25 (screenshots of short videos: "20 Practical Design Tips", "20 reasons why your app looks vibecoded", "20 AI Design Slop Indicators"). Check any new screen against them. The notes say how each applies to this app.
+
+## Do: practical tips
+
+1. Left-align long text.
+2. Text fills about half the button. `BigButton` is 46 pt for 16 pt text; chips are 36 pt for 14 pt.
+3. Keep body text regular. Every running-text style is Instrument Sans Regular; a view asks for a weight when it needs emphasis.
+4. Tint your greys. Neutrals carry the pine hue (150°): `paper`, `surface`, `sunken`, `hairline`, `ink`, `secondary`.
+5. Keep Delete far from Save.
+6. Tight headline line height. Fraunces styles use `.leading(.tight)`.
+7. Layer your shadows. Use `.lift(...)`: a tight contact shadow plus a wide faint one, both tinted with ink.
+8. Use sentence case.
+9. Tint text on colour. `onAccent` is a green-tinted white, `onThirsty` a dark amber.
+10. Align on the baseline when sizes differ in a row.
+11. Labels, not placeholders. Every field has a label above it.
+12. One hue per colour. UI greens sit on 150°, leaf and map greens near 110°, blues on 206°.
+13. More padding on the sides than top and bottom.
+14. Say what buttons do ("Add island", "Back to this week"), not "Done" or "OK".
+15. More space above a heading than below it. `SectionTitle` adds it.
+16. Mute colours in dark mode. Dark mode is not designed yet.
+17. Right-align numbers in rows.
+18. Gap between small things is about the small text's height.
+19. Add an action to empty states (plant a tree, debrief a chat).
+20. Bigger landing page calls to action. No landing page here.
+
+## Avoid: looks vibecoded
+
+Purple-to-blue gradients, gradient hero text, emojis in headings, Inter everywhere, coloured border cards, glassmorphism cards, low-contrast dark mode, three icon boxes in a row, a badge above the headline, Lucide icons everywhere, untouched shadcn UI, fade-in on scroll, cursor-following beams, buttons that fade on hover, inconsistent spacing, em dashes everywhere, generic buzzword copy, serif italic accents, Space Grotesk with Instrument Serif, grain over a gradient.
+
+## Avoid: AI design slop
+
+Arrows on every button, little dots between words, overused eyebrows, cream backgrounds, one italic word in the headline, sparkle icons, everything in a card, the word "quiet", numbered sections, pulsing green dots, blurry glows behind the hero, Instrument Serif, coloured left borders, three icon cards in a row, pills above the headline, the word "real", made-up stats, two-word sentences, sections fading on scroll, dithering.
+
+## How this app answers the avoid lists
+
+- No dot separators in the UI: commas, "at", or two pieces of text in different weights.
+- No cream: the page is a green-tinted off-white, cards are white.
+- No sparkle icon and no italic serif; quotes are upright body text.
+- A card is for one thing you can pick up (a leaf, a person's summary). Lists of rows share one surface (`RowGroup`).
+- No stat tiles and no row of icon pills: island facts are a sentence, the person page's three counts are words.
+- Chevrons stay only on list rows that open something, as iOS does. Buttons and links carry none.
+- The only gradients are the fades that hide islands sliding under the Forest and Paths headers when zoomed.

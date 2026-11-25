@@ -20,19 +20,19 @@ struct ChatsView: View {
 
                     if !store.chatsToDebrief.isEmpty {
                         SectionTitle("Needs a debrief")
-                        ForEach(store.chatsToDebrief) { chat in
+                        RowGroup(items: store.chatsToDebrief) { chat in
                             if let person = store.person(chat.personID) { pending(chat, person) }
                         }
                     }
                     if !store.chatsComingUp.isEmpty {
-                        SectionTitle("Coming up").padding(.top, 8)
-                        ForEach(store.chatsComingUp) { chat in
+                        SectionTitle("Coming up")
+                        RowGroup(items: store.chatsComingUp) { chat in
                             if let person = store.person(chat.personID) { upcoming(chat, person) }
                         }
                     }
                     if !store.chatsEarlier.isEmpty {
-                        SectionTitle("Earlier").padding(.top, 8)
-                        ForEach(store.chatsEarlier) { chat in
+                        SectionTitle("Earlier")
+                        RowGroup(items: store.chatsEarlier) { chat in
                             if let person = store.person(chat.personID) { earlier(chat, person) }
                         }
                     }
@@ -49,13 +49,13 @@ struct ChatsView: View {
     }
 
     private func detail(_ chat: Chat) -> String {
-        chat.place.isEmpty ? chat.kind : "\(chat.kind) · \(chat.place)"
+        chat.place.isEmpty ? chat.kind : "\(chat.kind) at \(chat.place)"
     }
 
     private func pending(_ chat: Chat, _ person: Person) -> some View {
         HStack(spacing: 10) {
             PersonRowLabel(person: person, health: store.health(of: person)) {
-                Text("\(detail(chat)) · \(chat.date.clock)").style(.subhead, Theme.secondary)
+                Text("\(detail(chat)), \(chat.date.clock)").style(.subhead, Theme.secondary)
             }
             Button { app.debrief = DebriefTarget(personID: person.id, chatID: chat.id) } label: {
                 HStack(spacing: 6) {
@@ -67,7 +67,7 @@ struct ChatsView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(14).card()
+        .padding(14).contentShape(Rectangle())
     }
 
     private func upcoming(_ chat: Chat, _ person: Person) -> some View {
@@ -81,7 +81,7 @@ struct ChatsView: View {
                     }
                 }
             }
-            .padding(14).card()
+            .padding(14).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -95,7 +95,7 @@ struct ChatsView: View {
                         .font(TextStyle.footnote.font).foregroundStyle(Theme.ink)
                 }
             }
-            .padding(14).card()
+            .padding(14).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

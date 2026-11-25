@@ -20,14 +20,14 @@ struct PlanAheadView: View {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Plan ahead").style(.largeTitle)
-                        Text(next.map { "\($0.kind) with \(person.firstName) · \($0.date.shortDay) · \($0.date.clock)" } ?? "With \(person.firstName)")
+                        Text(next.map { "\($0.kind) with \(person.firstName), \($0.date.shortDay) at \($0.date.clock)" } ?? "With \(person.firstName)")
                             .style(.subhead, Theme.secondary)
                     }
 
                     if !icebreakers.isEmpty {
                         SectionTitle("Icebreakers")
                         // Tap a question to copy it, ready to paste into a message.
-                        ForEach(icebreakers, id: \.self) { question in
+                        RowGroup(items: icebreakers) { question in
                             let done = copied == question
                             Button {
                                 UIPasteboard.general.string = question
@@ -40,7 +40,7 @@ struct PlanAheadView: View {
                                         .foregroundStyle(done ? Theme.onAccent : Theme.ink)
                                         .frame(width: 28, height: 28).background(done ? Theme.pine : Theme.sunken, in: Circle())
                                 }
-                                .padding(14).card()
+                                .padding(14).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(question)
@@ -59,7 +59,7 @@ struct PlanAheadView: View {
                                         Text(todo.text).style(.body).multilineTextAlignment(.leading)
                                         HStack(spacing: 4) {
                                             LeafIcon(category: leaf.category, size: 14)
-                                            Text("\(leaf.category.title) · \(leaf.date.monthDay)").style(.footnote, Theme.secondary)
+                                            Text("\(leaf.category.title), \(leaf.date.monthDay)").style(.footnote, Theme.secondary)
                                         }
                                     }
                                     Spacer()

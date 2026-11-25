@@ -51,7 +51,7 @@ struct DebriefView: View {
                 .frame(minHeight: 44)
             Spacer()
             if let chat {
-                Label("Just ended · \(chat.date.clock)", systemImage: "calendar").font(TextStyle.footnote.font).foregroundStyle(Theme.secondary)
+                Text("Ended \(chat.date.clock)").style(.footnote, Theme.secondary)
             }
         }
     }
@@ -74,7 +74,7 @@ struct DebriefView: View {
             Button { startRecording() } label: {
                 Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(.white)
                     .frame(width: 112, height: 112).background(Theme.record, in: Circle())
-                    .shadow(color: Theme.record.opacity(0.3), radius: 16, y: 8)
+                    .lift(.floating)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Record")
@@ -113,8 +113,11 @@ struct DebriefView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Stop recording")
-            Text("Listening · \(clock(recorder.elapsed))").font(TextStyle.headline.font).foregroundStyle(Theme.record)
-                .monospacedDigit()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Listening")
+                Text(clock(recorder.elapsed)).monospacedDigit()
+            }
+            .font(TextStyle.headline.font).foregroundStyle(Theme.record)
             ScrollView {
                 Text(recorder.transcript.isEmpty ? " " : "“\(recorder.transcript)”").style(.quote).multilineTextAlignment(.center)
             }
@@ -204,13 +207,21 @@ struct DebriefView: View {
                     } label: {
                         HStack(spacing: 6) {
                             LeafIcon(category: result.category, size: 18)
-                            Text("New leaf · \(result.category.title)").style(.footnote, Theme.secondary)
+                            Text("\(result.category.title) leaf").style(.footnote, Theme.secondary)
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.secondary)
                         }
                         .frame(minHeight: 32)
                     }
-                    TextField("Topic", text: $result.topic).font(TextStyle.headline.font).foregroundStyle(Theme.ink)
-                    TextField("What they said", text: $result.advice, axis: .vertical).font(TextStyle.quote.font).foregroundStyle(Theme.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Topic").style(.footnote, Theme.secondary)
+                        TextField("", text: $result.topic).font(TextStyle.headline.font).foregroundStyle(Theme.ink)
+                            .accessibilityLabel("Topic")
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("What they said").style(.footnote, Theme.secondary)
+                        TextField("", text: $result.advice, axis: .vertical).font(TextStyle.quote.font).foregroundStyle(Theme.ink)
+                            .accessibilityLabel("What they said")
+                    }
                 }
                 .padding(16).card()
 
@@ -219,7 +230,8 @@ struct DebriefView: View {
                     ForEach($result.nextSteps) { $step in
                         HStack(spacing: 12) {
                             Image(systemName: "circle").font(.system(size: 22)).foregroundStyle(Theme.secondary)
-                            TextField("Next step", text: $step.text, axis: .vertical).font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                            TextField("", text: $step.text, axis: .vertical).font(TextStyle.body.font).foregroundStyle(Theme.ink)
+                                .accessibilityLabel("Next step")
                             if !step.due.isEmpty { Text(step.due).style(.footnote, Theme.secondary) }
                             Button { result.nextSteps.removeAll { $0.id == step.id } } label: {
                                 Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)

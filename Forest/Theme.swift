@@ -7,22 +7,26 @@ import CoreText
 
 enum Theme {
     // MARK: Colour (light | dark, as in Figma)
-    static let paper        = Color(light: 0xF5F1E8, dark: 0x121915)
-    static let surface      = Color(light: 0xFFFDF8, dark: 0x1B2420)
-    static let sunken       = Color(light: 0xECE6D9, dark: 0x222D27)
-    static let ink          = Color(light: 0x1E2B24, dark: 0xEEE9DD)
+    // Neutrals carry a little of the pine hue (150°) instead of being cream or plain grey.
+    static let paper        = Color(light: 0xF2F6F4, dark: 0x121915)
+    static let surface      = Color(light: 0xFFFFFF, dark: 0x1B2420)
+    static let sunken       = Color(light: 0xE6ECE9, dark: 0x222D27)
+    static let ink          = Color(light: 0x1E2B24, dark: 0xE9EEEB)
     static let secondary    = Color(light: 0x55625A, dark: 0xA7B2AA)
-    static let onAccent     = Color(light: 0xFFFFFF, dark: 0x0E1712)
-    static let hairline     = Color(light: 0xDDD5C4, dark: 0x2E3933)
+    /// Text on a pine or water fill: white with a little of the fill's colour in it, not pure white.
+    static let onAccent     = Color(light: 0xF2FAF5, dark: 0x0E1712)
+    /// Text on the amber "needs water" badge: a dark amber, not the green-black ink.
+    static let onThirsty    = Color(light: 0x3B2A08, dark: 0x2A1E05)
+    static let hairline     = Color(light: 0xD5DDD9, dark: 0x2E3933)
 
     static let pine         = Color(light: 0x2C5A43, dark: 0x8DC4A1)
-    static let pineTint     = Color(light: 0xE1EAE0, dark: 0x1F3329)
+    static let pineTint     = Color(light: 0xDFEBE5, dark: 0x1F3329)
     static let water        = Color(light: 0x2B6A99, dark: 0x86B8E0)
     static let waterTint    = Color(light: 0xDDE9F3, dark: 0x1C2D3B)
     static let record       = Color(light: 0xC7402D, dark: 0xE2604B)
 
-    static let mapGround   = Color(light: 0xD9E6D0, dark: 0x18241B)   // soft green; was a light blue "water" in the Figma file
-    static let mapShade    = Color(light: 0xC1D4B8, dark: 0x121C15)
+    static let mapGround   = Color(light: 0xD4E6D0, dark: 0x18241B)   // soft green on the leaf hue (110°); was a light blue "water" in Figma
+    static let mapShade    = Color(light: 0xBDD4B8, dark: 0x121C15)
     static let meadow       = Color(light: 0xE6E8CF, dark: 0x26301F)
     static let shore        = Color(light: 0xD9CBA6, dark: 0x3A3826)
 
@@ -41,7 +45,7 @@ enum Theme {
 // MARK: Type
 
 /// The eleven text styles from the Figma file, one step smaller than the Figma sizes (Jason's call
-/// after seeing them on a phone). Display styles are Fraunces, UI styles are Instrument Sans; both
+/// after seeing them on a phone). Headline styles are Fraunces, everything else is Instrument Sans; both
 /// are bundled in Fonts/ and fall back to the system serif and sans if a file goes missing.
 enum TextStyle: CaseIterable {
     case largeTitle, title, name, number, quote
@@ -53,7 +57,7 @@ enum TextStyle: CaseIterable {
         case .title: "Display / Title"
         case .name: "Display / Name"
         case .number: "Display / Number"
-        case .quote: "Display / Quote"
+        case .quote: "UI / Quote"
         case .headline: "UI / Headline"
         case .body: "UI / Body"
         case .callout: "UI / Callout"
@@ -69,7 +73,7 @@ enum TextStyle: CaseIterable {
         case .title: 22
         case .name: 18
         case .number: 24
-        case .quote: 16
+        case .quote: 15
         case .headline: 16
         case .body: 15
         case .callout: 14
@@ -79,9 +83,9 @@ enum TextStyle: CaseIterable {
         }
     }
 
-    private var isDisplay: Bool {
+    private var isHeadline: Bool {
         switch self {
-        case .largeTitle, .title, .name, .number, .quote: true
+        case .largeTitle, .title, .name, .number: true
         default: false
         }
     }
@@ -89,8 +93,8 @@ enum TextStyle: CaseIterable {
     private var weight: Font.Weight {
         switch self {
         case .largeTitle, .title, .name, .number, .headline: .semibold
-        case .callout, .footnote, .caption: .medium
-        case .quote, .body, .subhead: .regular
+        // Running text stays regular. A view that needs emphasis asks for a weight itself.
+        case .quote, .body, .callout, .subhead, .footnote, .caption: .regular
         }
     }
 
@@ -114,19 +118,21 @@ enum TextStyle: CaseIterable {
     private var fontNames: [String] {
         switch self {
         case .largeTitle, .title, .name, .number: ["Fraunces-SemiBold"]
-        case .quote: ["Fraunces-Italic"]
         case .headline: ["InstrumentSans-SemiBold", "InstrumentSans-Regular_SemiBold"]
-        case .callout, .footnote, .caption: ["InstrumentSans-Medium", "InstrumentSans-Regular_Medium"]
-        case .body, .subhead: ["InstrumentSans-Regular"]
+        // What someone said is body text in the UI face: upright, regular, no italic serif.
+        case .quote, .body, .callout, .subhead, .footnote, .caption: ["InstrumentSans-Regular"]
         }
     }
 
     var font: Font {
+        let base: Font
         if let name = fontNames.first(where: { UIFont(name: $0, size: size) != nil }) {
-            return .custom(name, size: size, relativeTo: relativeTo)
+            base = .custom(name, size: size, relativeTo: relativeTo)
+        } else {
+            base = .system(size: size, weight: weight, design: isHeadline ? .serif : .default)
         }
-        let base = Font.system(size: size, weight: weight, design: isDisplay ? .serif : .default)
-        return self == .quote ? base.italic() : base
+        // Headlines set tight, so a title that wraps reads as one thing.
+        return isHeadline ? base.leading(.tight) : base
     }
 
     var usesBundledFont: Bool { fontNames.contains { UIFont(name: $0, size: size) != nil } }
@@ -141,13 +147,44 @@ extension View {
     /// without being a dark slab on the page.
     func fieldFill(radius: CGFloat = 12) -> some View {
         background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: Color.black.opacity(0.04), radius: 4, y: 1)
+            .lift(.field)
     }
 
     /// A card: surface fill and a soft shadow. No borders anywhere in this app.
     func card(radius: CGFloat = 20, fill: Color = Theme.surface) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
+            .lift(.card)
+    }
+
+    /// Shadows come in two layers, the way a real one does: a tight dark one where the thing touches the
+    /// page and a wide faint one around it. Both are tinted with the ink colour, not pure black.
+    func lift(_ height: Lift) -> some View {
+        shadow(color: Theme.ink.opacity(height.contact), radius: height.contactRadius, y: height.contactRadius)
+            .shadow(color: Theme.ink.opacity(height.ambient), radius: height.ambientRadius, y: height.ambientRadius / 2)
+    }
+}
+
+/// How far something sits above the page.
+enum Lift {
+    case field, pill, card, floating
+
+    var contact: Double { self == .field ? 0.04 : 0.06 }
+    var contactRadius: CGFloat { self == .floating ? 1.5 : 1 }
+    var ambient: Double {
+        switch self {
+        case .field: 0.03
+        case .pill: 0.06
+        case .card: 0.06
+        case .floating: 0.1
+        }
+    }
+    var ambientRadius: CGFloat {
+        switch self {
+        case .field: 5
+        case .pill: 8
+        case .card: 14
+        case .floating: 16
+        }
     }
 }
 

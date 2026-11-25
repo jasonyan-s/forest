@@ -168,12 +168,12 @@ struct WitheringTestView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle("Formula")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Healthy while days quiet ≤ frequency").style(.callout)
+                        Text("Healthy while days since the last chat ≤ frequency").style(.callout)
                         Text("Thirsty until frequency × (1 + closeness × kind)").style(.callout)
                         Text("Withering after that").style(.callout)
                     }
-                    Text("Closeness  " + Closeness.allCases.map { "\($0.title) \(number($0.patience))" }.joined(separator: " · ")).style(.footnote, Theme.secondary)
-                    Text("Kind  " + IslandKind.allCases.map { "\($0.title) \(number($0.patience))" }.joined(separator: " · ")).style(.footnote, Theme.secondary)
+                    Text("Closeness  " + Closeness.allCases.map { "\($0.title) \(number($0.patience))" }.joined(separator: ", ")).style(.footnote, Theme.secondary)
+                    Text("Kind  " + IslandKind.allCases.map { "\($0.title) \(number($0.patience))" }.joined(separator: ", ")).style(.footnote, Theme.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -206,8 +206,8 @@ struct WitheringTestView: View {
             TreeView(health: health, width: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.name).style(.callout)
-                Text("Every \(w.frequencyDays) d · \(person.closeness.title) · \(island.kind.title)").style(.footnote, Theme.secondary)
-                Text("Thirsty after \(Int(w.thirstyAfter)) d · withers after \(Int(w.witheringAfter.rounded())) d").style(.footnote, Theme.secondary)
+                Text("Every \(w.frequencyDays) d, \(person.closeness.title), \(island.kind.title)").style(.footnote, Theme.secondary)
+                Text("Thirsty after \(Int(w.thirstyAfter)) d, withers after \(Int(w.witheringAfter.rounded())) d").style(.footnote, Theme.secondary)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {

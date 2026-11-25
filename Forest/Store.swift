@@ -18,7 +18,8 @@ final class ForestStore {
 
     /// 2 = the sample people say who introduced them, which is what Paths draws.
     /// 3 = islands have a kind (friends, school, work), which the withering formula uses.
-    private static let dataVersion = 3
+    /// 4 = roles read "Engineer, Stripe, New York", with commas instead of a dot.
+    private static let dataVersion = 4
 
     @ObservationIgnored private let fileURL: URL
     /// False for the made-up forest the 150-tree test runs on, which is never written to disk.
@@ -37,6 +38,7 @@ final class ForestStore {
             let saved = snap.version ?? 1
             if saved < 2 { addSampleIntroductions() }
             if saved < 3 { addSampleKinds() }
+            if saved < 4 { for i in people.indices { people[i].role = people[i].role.replacingOccurrences(of: " · ", with: ", ") } }
             if saved < Self.dataVersion { save() }
         } else {
             reset()

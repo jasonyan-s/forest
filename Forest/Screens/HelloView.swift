@@ -17,7 +17,7 @@ struct HelloView: View {
                 Spacer()
                 NavigationLink { HelloStylesView() } label: {
                     Text("Hello styles").font(TextStyle.headline.font).foregroundStyle(Theme.onAccent)
-                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .frame(maxWidth: .infinity, minHeight: 46)
                         .background(Theme.pine, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .padding(.horizontal, Theme.gutter)
@@ -37,7 +37,7 @@ struct HelloView: View {
 
 private func testLabel(_ title: String) -> some View {
     Text(title).font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine)
-        .frame(maxWidth: .infinity, minHeight: 48)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .background(Theme.pineTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 }
 
@@ -54,7 +54,7 @@ struct HelloStylesView: View {
     ]
     private let customIcons = ["icon-forest", "icon-watering-can", "icon-sprout", "icon-paths"]
     private let symbols = ["magnifyingglass", "chevron.left", "chevron.right", "chevron.down", "xmark", "plus", "checkmark", "mic",
-                           "calendar", "bubble.left", "sparkles", "leaf", "circle", "checkmark.circle.fill", "arrow.right"]
+                           "calendar", "bubble.left", "checklist", "leaf", "circle", "checkmark.circle.fill", "arrow.right"]
     private let grid = [GridItem(.adaptive(minimum: 96), spacing: 10)]
 
     var body: some View {
@@ -75,7 +75,7 @@ struct HelloStylesView: View {
                 ForEach(TextStyle.allCases, id: \.self) { style in
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Water this week").style(style)
-                        Text("\(style.label) · \(Int(style.size)) pt\(style.usesBundledFont ? "" : " · system fallback")").style(.caption, Theme.secondary)
+                        Text("\(style.label), \(Int(style.size)) pt\(style.usesBundledFont ? "" : ", system fallback")").style(.caption, Theme.secondary)
                     }
                 }
 

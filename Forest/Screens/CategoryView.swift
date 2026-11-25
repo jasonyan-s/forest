@@ -91,6 +91,6 @@ struct CategoryPill: View {
         }
         .padding(.horizontal, 12).frame(minHeight: 36)
         .background(Theme.surface, in: Capsule())
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        .lift(.pill)
     }
 }

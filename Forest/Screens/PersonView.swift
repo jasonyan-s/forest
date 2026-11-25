@@ -143,7 +143,7 @@ struct PersonView: View {
                         Text(category.title).style(.footnote)
                             .padding(.horizontal, 9).frame(height: 24)
                             .background(Theme.surface, in: Capsule())
-                            .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
+                            .lift(.pill)
                             .frame(width: 110, alignment: left ? .trailing : .leading)
                             .offset(x: spot.labelX + (left ? -55 : 55), y: spot.labelY)
                     }
@@ -171,19 +171,20 @@ struct PersonView: View {
             }
             // Three equal buttons across the card: the chats, the leaves, what you still owe them.
             HStack(spacing: 8) {
-                stat("\(talked.count) \(talked.count == 1 ? "chat" : "chats")", "bubble.left") { detail = .chats }
-                stat("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", "leaf", action: showLeaves)
-                stat("\(person.openTodos.count) to do", "checkmark") { detail = .todos }
+                stat("\(talked.count) \(talked.count == 1 ? "chat" : "chats")") { detail = .chats }
+                stat("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", action: showLeaves)
+                stat("\(person.openTodos.count) to do") { detail = .todos }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16).card()
     }
 
-    private func stat(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func stat(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 40)
+            // Words only. Three icon pills in a row say less than the three words do.
+            Text(title).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 36)
                 .background(Theme.sunken, in: Capsule())
         }
         .buttonStyle(PressStyle())
@@ -195,14 +196,14 @@ struct PersonView: View {
         HStack(spacing: 10) {
             Button { if let url = URL(string: "sms:") { openURL(url) } } label: {
                 Image(systemName: "bubble.left").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.ink)
-                    .frame(width: 54, height: 54).card(radius: 18)
+                    .frame(width: 46, height: 46).card(radius: 16)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Message \(person.firstName)")
 
             NavigationLink(value: Route.planAhead(person.id)) {
-                Label("Plan ahead", systemImage: "sparkles").font(TextStyle.headline.font).foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 54)
+                Text("Plan ahead").font(TextStyle.headline.font).foregroundStyle(Theme.onAccent)
+                    .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Theme.pine, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -230,7 +231,9 @@ struct LeafCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 LeafIcon(category: leaf.category, size: 20)
-                Text("\(leaf.category.title) · \(leaf.topic)").style(.footnote)
+                // Topic first, in ink; the category sits beside it in grey. No dot between them.
+                Text(leaf.topic).font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(leaf.category.title).style(.footnote, Theme.secondary)
                 Spacer()
                 Text(leaf.date.monthDay).style(.footnote, Theme.secondary)
             }
@@ -254,7 +257,7 @@ private struct ChatTimeline: View {
             if quiet {
                 HStack(spacing: 0) {
                     Spacer().frame(maxWidth: .infinity).layoutPriority(Double(count - 1))
-                    Text("\(weeksQuiet) weeks quiet").style(.footnote, Theme.thirsty).fixedSize()
+                    Text("\(weeksQuiet) weeks since you spoke").style(.footnote, Theme.thirsty).fixedSize()
                         .frame(maxWidth: .infinity).layoutPriority(1)
                 }
             }
@@ -370,6 +373,7 @@ struct LeafSheet: View {
 /// Every chat with one person, newest first. Opened from "n chats" on their page.
 struct ChatHistorySheet: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
 
@@ -383,11 +387,17 @@ struct ChatHistorySheet: View {
                         Spacer()
                         CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
                     }
-                    if chats.isEmpty { Text("No chats yet").style(.subhead, Theme.secondary) }
+                    if chats.isEmpty {
+                        Text("No chats yet").style(.subhead, Theme.secondary)
+                        BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
+                            dismiss()
+                            app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                        }
+                    }
                     ForEach(chats) { chat in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(chat.place.isEmpty ? chat.kind : "\(chat.kind) · \(chat.place)").style(.headline)
+                                Text(chat.place.isEmpty ? chat.kind : "\(chat.kind) at \(chat.place)").style(.headline)
                                 Spacer()
                                 Text(chat.date.monthDay).style(.footnote, Theme.secondary)
                             }
@@ -419,6 +429,7 @@ struct ChatHistorySheet: View {
 /// Everything you said you would do for one person, open ones first. Opened from "n to do" on their page.
 struct TodoSheet: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
 
@@ -433,7 +444,13 @@ struct TodoSheet: View {
                         Spacer()
                         CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
                     }
-                    if rows.isEmpty { Text("Nothing to do").style(.subhead, Theme.secondary) }
+                    if rows.isEmpty {
+                        Text("Nothing to do yet. Next steps from a debrief land here.").style(.subhead, Theme.secondary)
+                        BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
+                            dismiss()
+                            app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                        }
+                    }
                     ForEach(rows, id: \.todo.id) { row in
                         Button { store.toggleTodo(row.todo.id, leaf: row.leaf.id, person: personID) } label: {
                             HStack(alignment: .top, spacing: 12) {
@@ -443,7 +460,7 @@ struct TodoSheet: View {
                                     Text(row.todo.text).style(.body, row.todo.done ? Theme.secondary : Theme.ink).multilineTextAlignment(.leading)
                                     HStack(spacing: 4) {
                                         LeafIcon(category: row.leaf.category, size: 14)
-                                        Text("\(row.leaf.topic) · \(row.leaf.date.monthDay)").style(.footnote, Theme.secondary)
+                                        Text("\(row.leaf.topic), \(row.leaf.date.monthDay)").style(.footnote, Theme.secondary)
                                     }
                                 }
                                 Spacer()

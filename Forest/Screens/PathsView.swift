@@ -188,7 +188,7 @@ struct PathsView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Paths").style(.largeTitle)
-                Text("\(store.islands.count) islands · \(store.people.count) people · \(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions")")
+                Text("\(store.people.count) people on \(store.islands.count) islands, \(graph.introductions) \(graph.introductions == 1 ? "introduction" : "introductions")")
                     .style(.subhead, Theme.secondary)
             }
             Spacer()
@@ -313,7 +313,7 @@ struct PathsView: View {
             Text("You").font(TextStyle.caption.font.weight(.semibold)).foregroundStyle(Theme.onAccent)
                 .frame(width: 40 * min(grow, 1.3), height: 40 * min(grow, 1.3))
                 .background(Theme.pine, in: Circle())
-                .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
+                .lift(.pill)
                 .position(p)
         } else if let island = node.island {
             // The island as it looks on the Forest tab, with its trees on it.
@@ -325,7 +325,7 @@ struct PathsView: View {
                         .foregroundStyle(on ? Theme.onAccent : Theme.pine).lineLimit(1).fixedSize()
                         .padding(.horizontal, 8).frame(height: labelHeight + 2)
                         .background(on ? Theme.pine : Theme.surface, in: Capsule())
-                        .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
+                        .lift(.pill)
                 }
                 .contentShape(Rectangle())
             }
@@ -348,7 +348,7 @@ struct PathsView: View {
                         .foregroundStyle(on ? Theme.onAccent : Theme.ink).lineLimit(1).fixedSize()
                         .padding(.horizontal, 7).frame(height: labelHeight)
                         .background(on ? Theme.pine : Theme.surface, in: Capsule())
-                        .shadow(color: .black.opacity(0.06), radius: 4, y: 1)
+                        .lift(.pill)
                 }
                 .contentShape(Rectangle())
             }
@@ -418,24 +418,24 @@ struct PathsView: View {
         }
     }
 
-    /// "Through Priya Raman · introduced you to Grace"
+    /// "Through Priya Raman. Introduced you to Grace"
     private func story(_ node: PathGraph.Node, _ graph: PathGraph) -> String {
         if let island = node.island {
             let people = store.people(on: island)
             let thirsty = people.filter { store.health(of: $0).needsWater }.count
-            return "\(people.count) \(people.count == 1 ? "person" : "people") · \(thirsty == 0 ? "all watered" : "\(thirsty) need water")"
+            return "\(people.count) \(people.count == 1 ? "person" : "people"), \(thirsty == 0 ? "all watered" : "\(thirsty) need water")"
         }
         var parts: [String] = []
         if let person = node.person {
             if !person.introducedBy.isEmpty { parts.append("Through \(person.introducedBy)") }
-            else if !person.met.isEmpty { parts.append(person.met) }
+            else if !person.met.isEmpty { parts.append(person.met.hasSuffix(".") ? String(person.met.dropLast()) : person.met) }
         }
         let names = (graph.children[node.id] ?? []).compactMap { graph.node($0) }.map { $0.person?.firstName ?? $0.name }
         if !names.isEmpty {
             let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0]
-            parts.append("\(parts.isEmpty ? "Introduced" : "introduced") you to \(list)")
+            parts.append("Introduced you to \(list)")
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ". ")
     }
 
     private func initials(_ name: String) -> String {
