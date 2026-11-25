@@ -147,15 +147,17 @@ struct ForestMap: View {
     // MARK: Layout
 
     /// Where each island sits at 1×, plus one more, smaller, slot for "New island".
-    /// The scatter itself is worked out in `IslandScatter`; it only changes when an island is added
-    /// or grows, so it is kept between frames.
+    /// The grouping itself is worked out in `IslandCluster`; it only changes when an island is added,
+    /// renamed or grows, so it is kept between frames.
     private func slots(in size: CGSize) -> [Slot] {
         let people = store.islands.map { store.people(on: $0).count }
-        let key = "\(size.width)x\(size.height):\(people)"
+        // Roughly how wide each name pill is: the padding, the name and the head count.
+        let labels = zip(store.islands, people).map { CGFloat(40 + $0.name.count * 6 + String($1).count * 9) }
+        let key = "\(size.width)x\(size.height):\(people):\(labels)"
         if cache.key == key { return cache.slots }
         let top: CGFloat = 14, bottom: CGFloat = 12, side: CGFloat = 10   // clear of the header's fade, the legend and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
-        let slots = IslandScatter.place(people: people, in: area).map { Slot(centre: $0.centre, width: $0.width) }
+        let slots = IslandCluster.place(people: people, labels: labels, in: area).map { Slot(centre: $0.centre, width: $0.width) }
         cache.key = key
         cache.slots = slots
         return slots
