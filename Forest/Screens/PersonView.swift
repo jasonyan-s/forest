@@ -418,12 +418,18 @@ struct LeafSheet: View {
         }
     }
 
+    /// A field of the draft. Reads fall back to a spare value once the draft is cleared, so a field that is
+    /// still on screen for the last frame of the closing animation has something to read instead of crashing.
+    private func draftField<Value>(_ path: WritableKeyPath<Leaf, Value>, or spare: Value) -> Binding<Value> {
+        Binding(get: { draft?[keyPath: path] ?? spare }, set: { draft?[keyPath: path] = $0 })
+    }
+
     /// The leaf's kind, topic and words as fields, with the save at the bottom, far from Delete in the menu above.
     @ViewBuilder private var editor: some View {
-        if let binding = Binding($draft) {
+        if let current = draft {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Kind").style(.footnote, Theme.secondary)
-                Picker("Kind", selection: binding.category) {
+                Picker("Kind", selection: draftField(\.category, or: current.category)) {
                     ForEach(LeafCategory.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.menu).tint(Theme.pine)
@@ -432,20 +438,20 @@ struct LeafSheet: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Topic").style(.footnote, Theme.secondary)
-                TextField("", text: binding.topic).font(TextStyle.callout.font).foregroundStyle(Theme.ink)
+                TextField("", text: draftField(\.topic, or: current.topic)).font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                     .padding(.horizontal, 12).frame(minHeight: 44)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityLabel("Topic")
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("What they said").style(.footnote, Theme.secondary)
-                TextField("", text: binding.text, axis: .vertical).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(2...8)
+                TextField("", text: draftField(\.text, or: current.text), axis: .vertical).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(2...8)
                     .padding(12).background(Theme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityLabel("What they said")
             }
-            let ready = !binding.wrappedValue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let ready = !current.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             BigButton(title: "Save changes") {
-                store.update(binding.wrappedValue, person: personID)
+                store.update(current, person: personID)
                 draft = nil
             }
             .disabled(!ready).opacity(ready ? 1 : 0.4)

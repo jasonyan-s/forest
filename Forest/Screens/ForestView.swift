@@ -143,6 +143,7 @@ struct ForestView: View {
                 .autocorrectionDisabled()
                 .focused($searchFocused)
                 .submitLabel(.search)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary).tapArea(horizontal: 12, vertical: 12) }
                     .accessibilityLabel("Clear search")
@@ -336,7 +337,7 @@ struct IslandView: View {
 
                 SectionTitle("People")
                 if people.isEmpty {
-                    Text("No one here yet").style(.subhead, Theme.secondary)
+                    // The header already says no one is here; this is the way to change that.
                     BigButton(title: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
                 }
                 RowGroup(items: people) { person in

@@ -39,7 +39,10 @@ struct DebriefView: View {
                 .padding(Theme.gutter).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Theme.paper)
+        // Fill the whole cover. The typing screen is shorter than the screen, and without this the page
+        // underneath showed through above and below it.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Theme.paper.ignoresSafeArea())
         .onAppear {
             if let person { closeness = person.closeness; cadence = person.cadenceDays }
         }
@@ -198,6 +201,9 @@ struct DebriefView: View {
             // If you went back while it was working, its answer is no longer wanted.
             guard phase == .sorting else { return }
             result = sortedResult
+            // The model sometimes gives the same next step twice.
+            var seen = Set<String>()
+            result.nextSteps = sortedResult.nextSteps.filter { seen.insert($0.text.lowercased().trimmingCharacters(in: .whitespaces)).inserted }
             withAnimation { phase = .sorted }
         }
     }

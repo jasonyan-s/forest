@@ -356,7 +356,9 @@ struct PersonRow<Accessory: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             TreeView(health: health, width: 36)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // With a detail line the name and the value share a baseline. With none (someone planted without
+            // "What they do"), the name sits level with the middle of the value and its state instead of floating at the top.
+            HStack(alignment: detail.isEmpty ? .center : .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(person.name).style(.headline).lineLimit(1)
                     if !detail.isEmpty {

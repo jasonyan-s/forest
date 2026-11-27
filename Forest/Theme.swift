@@ -117,8 +117,9 @@ enum TextStyle: CaseIterable {
     /// Instrument Sans names are the ones CoreText gives instances that have no name of their own.
     private var fontNames: [String] {
         switch self {
-        case .largeTitle, .title, .name, .number: ["Fraunces-SemiBold"]
-        case .headline: ["InstrumentSans-SemiBold", "InstrumentSans-Regular_SemiBold"]
+        case .largeTitle, .title, .name: ["Fraunces-SemiBold"]
+        // The big number is in the UI face: Fraunces draws some figures (the 4 especially) as old-style ones that read oddly on their own.
+        case .number, .headline: ["InstrumentSans-SemiBold", "InstrumentSans-Regular_SemiBold"]
         // What someone said is body text in the UI face: upright, regular, no italic serif.
         case .quote, .body, .callout, .subhead, .footnote, .caption: ["InstrumentSans-Regular"]
         }

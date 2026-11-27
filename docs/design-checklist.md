@@ -60,6 +60,7 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
 ## Edit and delete (2026-11-26)
 
 - Edit and delete sit under `MoreMenu` (three dots) at the top of a page or sheet, never beside the main action at the bottom (tip 5).
-- Every delete asks first, in a dialog whose buttons say what they do ("Delete leaf", "Keep leaf").
+- Deleting a person, leaf or island asks first, in a dialog whose buttons say what they do ("Delete leaf"). A chat is removed from its own menu without a second question.
+- A form that edits a copy must not hand its fields a force-unwrapped binding to that copy: clearing the copy on save crashed the leaf editor (found by tapping, 2026-11-27). Use a binding that falls back to a spare value.
 - A control smaller than 44 pt gets `.tapArea(...)` on its label, which widens the touch area without changing the look.
 

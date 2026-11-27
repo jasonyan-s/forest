@@ -102,7 +102,7 @@ Measured in the simulator only: panning 150 trees held 60 fps with no frame over
 
 ## Putting things right
 
-Anything saved can be changed or removed. Each sits under a "more" button (three dots) at the top of its page, away from the page's main action, and every delete asks first.
+Anything saved can be changed or removed. Each sits under a "more" button (three dots) at the top of its page, away from the page's main action. Deleting a person, a leaf or an island asks first, as does cancelling a chat from Plan ahead; deleting a chat from its own menu is the two taps of that menu.
 
 - **A person:** their page → more → Edit (name, what they do, where you met, who introduced them, island, closeness, how often) or Delete (their leaves and chats go too). Renaming someone carries the new name to the trees they introduced.
 - **A leaf:** its sheet → more → Edit leaf (kind, topic, what they said) or Delete leaf.
