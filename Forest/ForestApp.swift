@@ -50,8 +50,21 @@ struct RootView: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
+        #if DEBUG
+        // `-show person:Arjun` and friends open one screen directly, for screenshots without tapping.
+        if let route = DebugLaunch.route(in: store) {
+            NavigationStack(path: .constant([route])) { Theme.paper.ignoresSafeArea().forestRoutes() }
+        } else {
+            tabs.onAppear { if let tab = DebugLaunch.tab { app.tab = tab } }
+        }
+        #else
+        tabs
+        #endif
+    }
+
+    private var tabs: some View {
         @Bindable var app = app
-        Group {
+        return Group {
             switch app.tab {
             case .forest: ForestView()
             case .chats: ChatsView()
@@ -70,6 +83,40 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.planting) { PlantView() }
     }
 }
+
+#if DEBUG
+/// Launch options for looking at a screen without tapping to it, for example
+/// `xcrun simctl launch booted com.jasonyan.forest -startTab water` or `-show island:Clubs`.
+/// Debug builds only.
+enum DebugLaunch {
+    private static func value(_ flag: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
+        return args[at + 1]
+    }
+
+    static var tab: Tab? {
+        switch value("-startTab") {
+        case "chats": .chats
+        case "water": .water
+        case "paths": .paths
+        default: nil
+        }
+    }
+
+    /// `island:<name>`, `person:<start of name>`, `plan:<start of name>` or `category:<title>`.
+    static func route(in store: ForestStore) -> Route? {
+        guard let parts = value("-show")?.split(separator: ":", maxSplits: 1).map(String.init), parts.count == 2 else { return nil }
+        switch parts[0] {
+        case "island": return store.islands.first { $0.name == parts[1] }.map { .island($0.id) }
+        case "person": return store.people.first { $0.name.hasPrefix(parts[1]) }.map { .person($0.id) }
+        case "plan": return store.people.first { $0.name.hasPrefix(parts[1]) }.map { .planAhead($0.id) }
+        case "category": return LeafCategory.allCases.first { $0.title == parts[1] }.map { .category($0) }
+        default: return nil
+        }
+    }
+}
+#endif
 
 extension View {
     /// Destinations shared by every tab's navigation stack.

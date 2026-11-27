@@ -152,6 +152,22 @@ final class ForestStore {
         Int((daysQuiet(person) ?? 0) / 7)
     }
 
+    /// How long since you last spoke, short enough for the far end of a row: "7 wks", "This week", "New".
+    func quietValue(_ person: Person) -> String {
+        guard let days = daysQuiet(person) else { return "New" }
+        let weeks = Int(days / 7)
+        return weeks <= 0 ? "This week" : weeks == 1 ? "1 wk" : "\(weeks) wks"
+    }
+
+    /// The same, as the big number on a person's page, with the plain words that go under it.
+    func quietHero(_ person: Person) -> (number: String, label: String)? {
+        guard let days = daysQuiet(person) else { return nil }
+        let whole = max(Int(days), 0)
+        if whole == 0 { return ("Today", "you last spoke") }
+        if whole < 14 { return ("\(whole) \(whole == 1 ? "day" : "days")", "since you spoke") }
+        return ("\(whole / 7) weeks", "since you spoke")
+    }
+
     /// People whose trees need water, quietest first.
     var needWater: [Person] {
         people.filter { health(of: $0).needsWater }.sorted { weeksQuiet($0) > weeksQuiet($1) }

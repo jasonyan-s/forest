@@ -62,14 +62,47 @@ enum IslandCluster {
 
     private static func cells(_ people: Int) -> Int { max(2, Int(Double(people).squareRoot().rounded(.up))) }
 
+    /// For a pair of outlines, each edge direction of either one with how far apart the two are along it
+    /// when both sit on the same spot. Worked out once per pair, so testing a position is a handful of
+    /// multiplications instead of projecting every corner again.
+    private struct Pair {
+        /// Directions pointing out of the first outline: gap = (second − first) · n + d.
+        var fromFirst: [(nx: Double, ny: Double, d: Double)]
+        /// Directions pointing out of the second outline: gap = (first − second) · n + d.
+        var fromSecond: [(nx: Double, ny: Double, d: Double)]
+
+        init(_ a: Outline, _ b: Outline) {
+            func along(_ from: Outline, _ to: Outline) -> [(nx: Double, ny: Double, d: Double)] {
+                from.normals.map { n in
+                    var far = -Double.infinity, near = Double.infinity
+                    for p in from.points { far = max(far, p.x * n.x + p.y * n.y) }
+                    for p in to.points { near = min(near, p.x * n.x + p.y * n.y) }
+                    return (n.x, n.y, near - far)
+                }
+            }
+            fromFirst = along(a, b)
+            fromSecond = along(b, a)
+        }
+
+        /// True when the first outline at `here` and the second at `there` are at least `gap` apart
+        /// measured straight out from one of their edges.
+        func clear(_ here: Point, _ there: Point, by gap: Double) -> Bool {
+            let dx = there.x - here.x, dy = there.y - here.y
+            for e in fromFirst where dx * e.nx + dy * e.ny + e.d >= gap { return true }
+            for e in fromSecond where -dx * e.nx - dy * e.ny + e.d >= gap { return true }
+            return false
+        }
+    }
+
     /// Puts each outline down in `order`, the first at the origin.
     private static func pack(_ outlines: [Outline], widths: [Double], order: [Int], W: Double, H: Double) -> [Point] {
         var at = [Point](repeating: (0, 0), count: outlines.count)
         var placed: [Int] = []
         for i in order {
             guard !placed.isEmpty else { placed.append(i); continue }
+            let pairs = placed.map { Pair(outlines[i], outlines[$0]) }
             var best: (cost: Double, at: Point)?
-            for j in placed {
+            for (k, j) in placed.enumerated() {
                 for step in 0..<72 {
                     let angle = (Double(step) * 5 + 2.5) * .pi / 180
                     let ux = cos(angle), uy = sin(angle)
@@ -77,10 +110,12 @@ enum IslandCluster {
                     var near = 0.0, far = 600.0
                     for _ in 0..<12 {
                         let mid = (near + far) / 2
-                        if outlines[i].clear(of: outlines[j], from: (at[j].x + ux * mid, at[j].y + uy * mid), to: at[j], by: gap) { far = mid } else { near = mid }
+                        if pairs[k].clear((at[j].x + ux * mid, at[j].y + uy * mid), at[j], by: gap) { far = mid } else { near = mid }
                     }
                     let p: Point = (at[j].x + ux * far, at[j].y + uy * far)
-                    guard placed.allSatisfy({ $0 == j || outlines[i].clear(of: outlines[$0], from: p, to: at[$0], by: gap - 0.01) }) else { continue }
+                    var free = true
+                    for (m, other) in placed.enumerated() where m != k && !pairs[m].clear(p, at[other], by: gap - 0.01) { free = false; break }
+                    guard free else { continue }
 
                     // Near the middle, a little taller than wide because the screen is.
                     var cost = pow(p.x / W, 2) + pow(p.y / (W * 1.15), 2)
@@ -104,7 +139,6 @@ enum IslandCluster {
         var points: [Point]
         /// Outward directions of the edges, used to test whether two outlines are apart.
         var normals: [Point]
-        var reach: Double
 
         init(island w: Double, people: Int, label: Double) {
             let headroom = min(w / Double(2 * IslandCluster.cells(people)) * 1.5, 110) * 0.95
@@ -139,24 +173,6 @@ enum IslandCluster {
                 let nx = b.y - a.y, ny = -(b.x - a.x), length = hypot(nx, ny)
                 return length < 1e-6 ? nil : (nx / length, ny / length)
             }
-            reach = corners.map { hypot($0.x, $0.y) }.max() ?? 0
-        }
-
-        /// True when this outline at `here` and `other` at `there` are at least `gap` apart
-        /// measured straight out from one of their edges.
-        func clear(of other: Outline, from here: Point, to there: Point, by gap: Double) -> Bool {
-            if hypot(here.x - there.x, here.y - there.y) > reach + other.reach + gap { return true }
-            for n in normals {
-                let mine = points.map { ($0.x + here.x) * n.x + ($0.y + here.y) * n.y }.max() ?? 0
-                let theirs = other.points.map { ($0.x + there.x) * n.x + ($0.y + there.y) * n.y }.min() ?? 0
-                if theirs - mine >= gap { return true }
-            }
-            for n in other.normals {
-                let theirs = other.points.map { ($0.x + there.x) * n.x + ($0.y + there.y) * n.y }.max() ?? 0
-                let mine = points.map { ($0.x + here.x) * n.x + ($0.y + here.y) * n.y }.min() ?? 0
-                if mine - theirs >= gap { return true }
-            }
-            return false
         }
     }
 }

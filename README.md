@@ -103,3 +103,5 @@ Measured in the simulator only: panning 150 trees held 60 fps with no frame over
 ## Design checklist
 
 `docs/design-checklist.md` holds the three lists the UI is checked against (practical tips to follow, and two lists of tells to avoid), with how each applies here. The 2026-11-25 pass changed the palette from cream to green-tinted neutrals, layered the shadows, made running text regular weight, removed dot separators, the sparkle icon and the italic serif, grouped list rows on shared surfaces, and gave empty states an action.
+
+Every list draws a person with the same `PersonRow` (tree, name, one line of detail, a value over its state at the far end, no chevron), and Water and the person page each open with one big number. Debug builds take launch options for opening a screen without tapping, for example `xcrun simctl launch booted com.jasonyan.forest -startTab water` or `-show island:Clubs` (`DebugLaunch` in `ForestApp.swift`).

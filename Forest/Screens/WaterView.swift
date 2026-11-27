@@ -42,6 +42,12 @@ struct WaterView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header("Water this week")
+                // The one big number on this screen: how many, then plain words for what.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(store.needWater.count)").style(.number)
+                    Text(store.needWater.count == 1 ? "tree needs water" : "trees need water").style(.subhead, Theme.secondary)
+                }
+                .accessibilityElement(children: .combine)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         Chip(title: "All islands", selected: islandFilter == nil, tint: Theme.water) { islandFilter = nil }
@@ -74,35 +80,18 @@ struct WaterView: View {
             guard upcoming == nil else { return }
             if on { picked.remove(person.id) } else { picked.insert(person.id) }
         } label: {
-            HStack(spacing: 12) {
-                TreeView(health: store.health(of: person), width: 36)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(person.name).style(.headline)
-                        Text("\(store.weeksQuiet(person)) wks ago").style(.footnote, Theme.secondary)
-                    }
-                    if let upcoming {
-                        Text("\(upcoming.kind) on \(upcoming.date.shortDay) at \(upcoming.date.clock)").style(.footnote, Theme.water)
-                    }
-                    if let opener = store.opener(for: person) {
-                        HStack(alignment: .top, spacing: 6) {
-                            LeafIcon(category: opener.category, size: 18)
-                            Text(opener.text).style(.callout).multilineTextAlignment(.leading)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // What to open with is the detail. A booked chat shows its day and time where the others show how long it has been.
+            PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? person.role, detailLines: 2,
+                      value: upcoming?.date.shortDay ?? store.quietValue(person), state: upcoming?.date.clock ?? store.health(of: person).title) {
                 if upcoming == nil {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
                 } else {
-                    Image(systemName: "calendar").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.water)
-                        .frame(width: 40, height: 40).background(Theme.waterTint, in: Circle())
+                    Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
+                        .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
                 }
             }
-            .padding(14)
             .background(on ? Theme.waterTint : Theme.surface)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -116,21 +105,8 @@ struct WaterView: View {
                 header("On your calendar")
                 RowGroup(items: justAdded) { chat in
                     if let person = store.person(chat.personID) {
-                        HStack(spacing: 12) {
-                            TreeView(health: store.health(of: person), width: 36)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(person.name).style(.headline)
-                                Text("\(chat.kind) on \(chat.date.shortDay) at \(chat.date.clock)").style(.footnote, Theme.water)
-                                if let opener = store.opener(for: person) {
-                                    HStack(alignment: .top, spacing: 6) {
-                                        LeafIcon(category: opener.category, size: 18)
-                                        Text(opener.text).style(.callout)
-                                    }
-                                }
-                            }
-                            Spacer()
-                        }
-                        .padding(14)
+                        PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? chat.kind, detailLines: 2,
+                                  value: chat.date.shortDay, state: chat.date.clock)
                     }
                 }
             }

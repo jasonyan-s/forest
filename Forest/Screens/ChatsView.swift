@@ -53,14 +53,8 @@ struct ChatsView: View {
     }
 
     private func pending(_ chat: Chat, _ person: Person) -> some View {
-        HStack(spacing: 10) {
-            PersonRowLabel(person: person, health: store.health(of: person)) {
-                // When, then what: two pieces in two colours instead of one line glued with punctuation.
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(chat.date.clock).style(.subhead, Theme.ink)
-                    Text(detail(chat)).style(.subhead, Theme.secondary).lineLimit(1)
-                }
-            }
+        // The far end holds the button, so this row says only what the chat was. The debrief itself shows when it ended.
+        PersonRow(person: person, health: store.health(of: person), detail: detail(chat)) {
             Button { app.debrief = DebriefTarget(personID: person.id, chatID: chat.id) } label: {
                 HStack(spacing: 6) {
                     Image("icon-watering-can").renderingMode(.template)
@@ -71,35 +65,20 @@ struct ChatsView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(14).contentShape(Rectangle())
     }
 
     private func upcoming(_ chat: Chat, _ person: Person) -> some View {
         NavigationLink(value: Route.planAhead(person.id)) {
-            PersonRowLabel(person: person, health: store.health(of: person), trailing: chat.date.shortDay) {
-                Text(detail(chat)).style(.subhead, Theme.secondary)
-                if let opener = store.opener(for: person) {
-                    HStack(alignment: .top, spacing: 6) {
-                        LeafIcon(category: opener.category, size: 16)
-                        Text(opener.text).style(.footnote).multilineTextAlignment(.leading)
-                    }
-                }
-            }
-            .padding(14).contentShape(Rectangle())
+            PersonRow(person: person, health: store.health(of: person), detail: detail(chat),
+                      value: chat.date.shortDay, state: chat.date.clock)
         }
         .buttonStyle(.plain)
     }
 
     private func earlier(_ chat: Chat, _ person: Person) -> some View {
         NavigationLink(value: Route.person(person.id)) {
-            PersonRowLabel(person: person, health: store.health(of: person), trailing: chat.date.monthDay) {
-                Text(detail(chat)).style(.subhead, Theme.secondary)
-                if chat.leafCount > 0 {
-                    Label("\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")", systemImage: "leaf")
-                        .font(TextStyle.footnote.font).foregroundStyle(Theme.ink)
-                }
-            }
-            .padding(14).contentShape(Rectangle())
+            PersonRow(person: person, health: store.health(of: person), detail: detail(chat), value: chat.date.monthDay,
+                      state: chat.leafCount == 0 ? "" : "\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")")
         }
         .buttonStyle(.plain)
     }
@@ -107,18 +86,19 @@ struct ChatsView: View {
     /// "+" logs a chat that just happened: pick who it was with, then debrief.
     private var personPicker: some View {
         NavigationStack {
-            List(store.people.sorted { $0.name < $1.name }) { person in
-                Button {
-                    pickingPerson = false
-                    app.debrief = DebriefTarget(personID: person.id, chatID: nil)
-                } label: {
-                    PersonRowLabel(person: person, health: store.health(of: person)) {
-                        Text(person.role).style(.subhead, Theme.secondary).lineLimit(1)
+            ScrollView {
+                RowGroup(items: store.people.sorted { $0.name < $1.name }) { person in
+                    Button {
+                        pickingPerson = false
+                        app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                    } label: {
+                        PersonRow(person: person, health: store.health(of: person), detail: person.role,
+                                  value: store.quietValue(person), state: store.health(of: person).title)
                     }
+                    .buttonStyle(.plain)
                 }
-                .listRowBackground(Theme.surface)
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
             }
-            .scrollContentBackground(.hidden)
             .background(Theme.paper)
             .navigationTitle("Who did you talk to?")
             .navigationBarTitleDisplayMode(.inline)

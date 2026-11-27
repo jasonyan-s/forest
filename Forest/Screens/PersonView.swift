@@ -165,9 +165,17 @@ struct PersonView: View {
     private func knowCard(_ person: Person, _ health: Health, showLeaves: @escaping () -> Void) -> some View {
         let talked = store.chats(with: person).filter(\.debriefed)
         return VStack(alignment: .leading, spacing: 14) {
+            // The one big number on this page: how long it has been, with plain words under it.
+            if let hero = store.quietHero(person) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(hero.number).style(.number, health.needsWater ? Theme.onThirsty : Theme.ink)
+                    Text(hero.label).style(.subhead, Theme.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
             if !person.met.isEmpty { Text(person.met).style(.body) }
             if !talked.isEmpty {
-                ChatTimeline(chats: Array(talked.suffix(3)), health: health, weeksQuiet: store.weeksQuiet(person))
+                ChatTimeline(chats: Array(talked.suffix(3)), health: health)
             }
             // Three equal buttons across the card: the chats, the leaves, what you still owe them.
             HStack(spacing: 8) {
@@ -248,19 +256,11 @@ struct LeafCard: View {
 private struct ChatTimeline: View {
     var chats: [Chat]
     var health: Health
-    var weeksQuiet: Int
 
     var body: some View {
         let count = chats.count + 1
         let quiet = health.needsWater
         VStack(spacing: 6) {
-            if quiet {
-                HStack(spacing: 0) {
-                    Spacer().frame(maxWidth: .infinity).layoutPriority(Double(count - 1))
-                    Text("\(weeksQuiet) weeks since you spoke").style(.footnote, Theme.thirsty).fixedSize()
-                        .frame(maxWidth: .infinity).layoutPriority(1)
-                }
-            }
             GeometryReader { geo in
                 let col = geo.size.width / CGFloat(count)
                 let y: CGFloat = 6

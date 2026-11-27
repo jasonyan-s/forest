@@ -44,5 +44,15 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
 - No sparkle icon and no italic serif; quotes are upright body text.
 - A card is for one thing you can pick up (a leaf, a person's summary). Lists of rows share one surface (`RowGroup`).
 - No stat tiles and no row of icon pills: island facts are a sentence, the person page's three counts are words.
-- Chevrons stay only on list rows that open something, as iOS does. Buttons and links carry none.
+- Person rows carry no chevron. The whole row opens the person, and the far end is for what the row has to say. Chevrons stay only on the few link rows that are not a person ("See all Health leaves"). Buttons carry none.
 - The only gradients are the fades that hide islands sliding under the Forest and Paths headers when zoomed.
+
+## One person row, one big number (Jason, 2026-11-26)
+
+- **One row everywhere.** `PersonRow` draws every person on every list: a 36 pt tree, the name, one line of detail, and at the far end a value with its state under it.
+  - Island, search, the person picker and the Paths card: role (or the matched line), then "7 wks" over "Withering".
+  - Chats, coming up and earlier: what and where, then the date over the time or the leaf count.
+  - Water: what to open with, then "7 wks" over "Withering" (or the day over the time once a chat is booked), then the tick.
+  - Needs a debrief: the far end holds the Debrief button, so the row says only what the chat was.
+  - Do not build a person row by hand, and do not add a chevron, a third line or a second tree size.
+- **One hero number per screen, where the screen has one.** Water opens with how many trees need water. A person's page opens its card with how long since you spoke. Both use the `number` style (Fraunces 40) with plain words under it in grey. A screen that is a map or a form has none.

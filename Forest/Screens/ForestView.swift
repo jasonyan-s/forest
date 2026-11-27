@@ -180,13 +180,8 @@ struct ForestView: View {
             if !found.isEmpty {
               RowGroup(items: found) { match in
                 NavigationLink(value: Route.person(match.person.id)) {
-                    HStack {
-                        PersonRowLabel(person: match.person, health: store.health(of: match.person)) {
-                            Text(match.line).style(.subhead, Theme.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                        }
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
-                    }
-                    .padding(14).contentShape(Rectangle())
+                    PersonRow(person: match.person, health: store.health(of: match.person), detail: match.line, detailLines: 2,
+                              value: store.quietValue(match.person), state: store.health(of: match.person).title)
                 }
                 .buttonStyle(.plain)
               }
@@ -278,15 +273,9 @@ struct IslandView: View {
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(person.name).style(.headline)
-                                    Text(caption(for: person)).style(.subhead, Theme.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
+                            PersonRow(person: person, health: store.health(of: person), detail: person.role,
+                                      value: store.quietValue(person), state: store.health(of: person).title, padded: false)
+                                .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                         }
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -313,13 +302,8 @@ struct IslandView: View {
                 SectionTitle("People")
                 RowGroup(items: people) { person in
                     NavigationLink(value: Route.person(person.id)) {
-                        HStack {
-                            PersonRowLabel(person: person, health: store.health(of: person)) {
-                                Text(person.role).style(.subhead, Theme.secondary).lineLimit(1)
-                            }
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
-                        }
-                        .padding(14).contentShape(Rectangle())
+                        PersonRow(person: person, health: store.health(of: person), detail: person.role,
+                                  value: store.quietValue(person), state: store.health(of: person).title)
                     }
                     .buttonStyle(.plain)
                 }
@@ -330,13 +314,6 @@ struct IslandView: View {
         .tabBarSpace()
         .background(Theme.paper)
         .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private func caption(for person: Person) -> String {
-        // The tree beside this line already shows the health, so the line says only what the tree cannot.
-        guard store.lastChat(with: person) != nil else { return "No chats yet" }
-        let weeks = store.weeksQuiet(person)
-        return "Last chat \(weeks == 0 ? "this week" : "\(weeks) wks ago")"
     }
 
     private func chatsThisTerm(_ people: [Person]) -> Int {

@@ -49,17 +49,8 @@ struct CategoryView: View {
                 ForEach(found, id: \.leaf.id) { item in
                     NavigationLink(value: Route.person(item.person.id)) {
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 10) {
-                                TreeView(health: store.health(of: item.person), width: 28)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(item.person.name).style(.headline)
-                                    if let island = store.island(item.person.islandID) {
-                                        Text(island.name).style(.footnote, Theme.secondary)
-                                    }
-                                }
-                                Spacer()
-                                Text(item.leaf.date.monthDay).style(.footnote, Theme.secondary)
-                            }
+                            PersonRow(person: item.person, health: store.health(of: item.person),
+                                      detail: store.island(item.person.islandID)?.name ?? "", value: item.leaf.date.monthDay, padded: false)
                             Text("“\(item.leaf.text)”").style(.body).multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

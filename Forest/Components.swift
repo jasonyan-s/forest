@@ -315,27 +315,51 @@ struct SectionTitle: View {
     }
 }
 
-/// A person row used on Water, Chats and island lists: tree, name, a line of detail.
-struct PersonRowLabel<Detail: View>: View {
+/// The one person row, used on every list: the tree, the name over one line of detail, and at the
+/// far end a value over its state ("7 wks" over "Withering", a date over a time). No chevron: the
+/// whole row opens the person, and the far end is for what the row has to say.
+struct PersonRow<Accessory: View>: View {
     var person: Person
     var health: Health
-    /// A date or similar, set on the name's line so the detail below keeps the full width.
-    var trailing = ""
-    @ViewBuilder var detail: Detail
+    var detail = ""
+    var detailLines = 1
+    var value = ""
+    var state = ""
+    /// Off when the row sits inside a card that has its own padding.
+    var padded = true
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         HStack(spacing: 12) {
             TreeView(health: health, width: 36)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(person.name).style(.headline)
-                    Spacer(minLength: 0)
-                    if !trailing.isEmpty { Text(trailing).style(.footnote, Theme.secondary).lineLimit(1).fixedSize() }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(person.name).style(.headline).lineLimit(1)
+                    if !detail.isEmpty {
+                        Text(detail).style(.subhead, Theme.secondary).lineLimit(detailLines).multilineTextAlignment(.leading)
+                    }
                 }
-                detail
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !value.isEmpty || !state.isEmpty {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        if !value.isEmpty { Text(value).style(.callout).monospacedDigit().lineLimit(1) }
+                        if !state.isEmpty { Text(state).style(.footnote, Theme.secondary).lineLimit(1) }
+                    }
+                    .fixedSize()
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            accessory
         }
+        .padding(padded ? 14 : 0)
+        .contentShape(Rectangle())
+    }
+}
+
+extension PersonRow where Accessory == EmptyView {
+    init(person: Person, health: Health, detail: String = "", detailLines: Int = 1,
+         value: String = "", state: String = "", padded: Bool = true) {
+        self.init(person: person, health: health, detail: detail, detailLines: detailLines,
+                  value: value, state: state, padded: padded) { EmptyView() }
     }
 }
 

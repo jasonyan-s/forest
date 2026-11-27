@@ -72,7 +72,7 @@ enum TextStyle: CaseIterable {
         case .largeTitle: 30
         case .title: 22
         case .name: 18
-        case .number: 24
+        case .number: 40     // the one big number on a screen
         case .quote: 15
         case .headline: 16
         case .body: 15
@@ -103,7 +103,7 @@ enum TextStyle: CaseIterable {
         case .largeTitle: .largeTitle
         case .title: .title2
         case .name: .title3
-        case .number: .title
+        case .number: .largeTitle
         case .quote, .headline: .headline
         case .body: .body
         case .callout: .callout

@@ -378,16 +378,9 @@ struct PathsView: View {
             Group {
                 if let person = node.person {
                     NavigationLink(value: Route.person(person.id)) {
-                        HStack(spacing: 12) {
-                            TreeView(health: store.health(of: person), width: 34)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(person.name).style(.headline)
-                                ForEach(lines, id: \.self) { Text($0).style(.subhead, Theme.secondary).multilineTextAlignment(.leading).lineLimit(2) }
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
+                        PersonRow(person: person, health: store.health(of: person), detail: lines.joined(separator: "\n"), detailLines: 4,
+                                  value: store.quietValue(person), state: store.health(of: person).title, padded: false)
+                            .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                     }
                     .buttonStyle(.plain)
                 } else if let island = node.island {

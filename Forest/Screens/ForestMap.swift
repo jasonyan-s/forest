@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The forest as a world rather than a grid: islands float where they like, and you pinch
+/// The forest as a world rather than a grid: the islands sit in one loose group, and you pinch
 /// to zoom and drag to pan. At 1× the whole world fits the space it is given. The world is
 /// not clipped to that space: zoomed in, islands drift under the header and legend, which fade them out.
 struct ForestMap: View {
@@ -30,12 +30,9 @@ struct ForestMap: View {
         var width: CGFloat
     }
 
-    /// The last layout worked out, kept so dragging and pinching do not work it out again on every frame.
-    private final class SlotCache {
-        var key = ""
-        var slots: [Slot] = []
-    }
-    @State private var cache = SlotCache()
+    /// Layouts already worked out, by screen size and forest. Shared by every map, so the work is not
+    /// done again on each frame of a drag, nor each time you come back to the Forest tab.
+    @MainActor private static var layouts: [String: [Slot]] = [:]
 
     var body: some View {
         GeometryReader { geo in
@@ -153,12 +150,12 @@ struct ForestMap: View {
         // Roughly how wide each name pill is: the padding, the name and the head count.
         let labels = zip(store.islands, people).map { CGFloat(40 + $0.name.count * 6 + String($1).count * 9) }
         let key = "\(size.width)x\(size.height):\(people):\(labels)"
-        if cache.key == key { return cache.slots }
+        if let known = Self.layouts[key] { return known }
         let top: CGFloat = 14, bottom: CGFloat = 48, side: CGFloat = 10   // clear of the header's fade, the New island button and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
         let slots = IslandCluster.place(people: people, labels: labels, in: area).map { Slot(centre: $0.centre, width: $0.width) }
-        cache.key = key
-        cache.slots = slots
+        if Self.layouts.count > 12 { Self.layouts.removeAll() }
+        Self.layouts[key] = slots
         return slots
     }
 
