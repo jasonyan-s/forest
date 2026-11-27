@@ -76,22 +76,25 @@ struct WaterView: View {
     private func row(_ person: Person) -> some View {
         let upcoming = store.chatsComingUp.first { $0.personID == person.id }
         let on = picked.contains(person.id)
-        return Button {
-            guard upcoming == nil else { return }
-            if on { picked.remove(person.id) } else { picked.insert(person.id) }
-        } label: {
-            // What to open with is the detail. A booked chat shows its day and time where the others show how long it has been.
-            PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? person.role, detailLines: 2,
-                      value: upcoming?.date.shortDay ?? store.quietValue(person), state: upcoming?.date.clock ?? store.health(of: person).title) {
-                if upcoming == nil {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
-                } else {
-                    Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
-                        .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
-                }
+        // What to open with is the detail. A booked chat shows its day and time where the others show how long it has been.
+        let label = PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? person.role, detailLines: 2,
+                              value: upcoming?.date.shortDay ?? store.quietValue(person), state: upcoming?.date.clock ?? store.health(of: person).title) {
+            if upcoming == nil {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
+            } else {
+                Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
+                    .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
             }
-            .background(on ? Theme.waterTint : Theme.surface)
+        }
+        .background(on ? Theme.waterTint : Theme.surface)
+        return Group {
+            if upcoming != nil {
+                // Already booked: nothing to pick, so the row opens the plan for that chat.
+                NavigationLink(value: Route.planAhead(person.id)) { label }
+            } else {
+                Button { if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: { label }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

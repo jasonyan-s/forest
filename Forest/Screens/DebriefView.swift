@@ -13,7 +13,6 @@ struct DebriefView: View {
     @State private var recorder = SpeechRecorder()
     @State private var transcript = ""
     @State private var result = DebriefResult(advice: "", category: .life, topic: "", nextSteps: [], topics: [])
-    @State private var keptTopics: Set<String> = []
     @State private var closeness: Closeness = .knowABit
     @State private var cadence = 28
     @FocusState private var typing: Bool
@@ -31,6 +30,13 @@ struct DebriefView: View {
                 case .sorting: sorting
                 case .sorted: sorted(person)
                 }
+            } else {
+                // The person is gone (deleted, or this was opened from the frame-rate test's made-up forest). Never a blank screen with no way out.
+                VStack(spacing: 14) {
+                    Text("This person is no longer in your forest").style(.headline)
+                    BigButton(title: "Close") { dismiss() }
+                }
+                .padding(Theme.gutter).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Theme.paper)
@@ -51,7 +57,9 @@ struct DebriefView: View {
                 .frame(minHeight: 44)
             Spacer()
             if let chat {
-                Text("Ended \(chat.date.clock)").style(.footnote, Theme.secondary)
+                // The clock alone only makes sense for a chat that ended today.
+                let sameDay = Calendar.current.isDate(chat.date, inSameDayAs: store.today)
+                Text("Ended \(sameDay ? chat.date.clock : chat.date.shortDay)").style(.footnote, Theme.secondary)
             }
         }
     }
@@ -72,7 +80,7 @@ struct DebriefView: View {
             heading(person)
             Spacer()
             Button { startRecording() } label: {
-                Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(.white)
+                Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(Theme.onAccent)
                     .frame(width: 112, height: 112).background(Theme.record, in: Circle())
                     .lift(.floating)
             }
@@ -108,7 +116,7 @@ struct DebriefView: View {
                     Circle().fill(Theme.record.opacity(0.12)).frame(width: 176, height: 176)
                     Circle().fill(Theme.record.opacity(0.2)).frame(width: 144, height: 144)
                     Circle().fill(Theme.record).frame(width: 112, height: 112)
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).frame(width: 34, height: 34)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.onAccent).frame(width: 34, height: 34)
                 }
             }
             .buttonStyle(.plain)
@@ -172,11 +180,14 @@ struct DebriefView: View {
 
     private var sorting: some View {
         VStack(spacing: 14) {
+            // A way out if the on-device model is slow. What you said is kept.
+            topRow("Back to what you said") { phase = .typing }
             Spacer()
             ProgressView().controlSize(.large).tint(Theme.pine)
             Text("Sorting what you said…").style(.headline)
             Spacer()
         }
+        .padding(.horizontal, Theme.gutter)
         .frame(maxWidth: .infinity)
     }
 
@@ -184,8 +195,9 @@ struct DebriefView: View {
         phase = .sorting
         Task {
             let sortedResult = await ForestAI.sortDebrief(transcript, about: person)
+            // If you went back while it was working, its answer is no longer wanted.
+            guard phase == .sorting else { return }
             result = sortedResult
-            keptTopics = Set(sortedResult.topics)
             withAnimation { phase = .sorted }
         }
     }
@@ -210,7 +222,7 @@ struct DebriefView: View {
                             Text("\(result.category.title) leaf").style(.footnote, Theme.secondary)
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.secondary)
                         }
-                        .frame(minHeight: 32)
+                        .frame(minHeight: 32).tapArea(vertical: 6)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Topic").style(.footnote, Theme.secondary)
@@ -235,20 +247,9 @@ struct DebriefView: View {
                             if !step.due.isEmpty { Text(step.due).style(.footnote, Theme.secondary) }
                             Button { result.nextSteps.removeAll { $0.id == step.id } } label: {
                                 Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
-                                    .frame(width: 32, height: 44)
+                                    .frame(width: 32, height: 44).tapArea(horizontal: 6)
                             }
                             .accessibilityLabel("Remove next step")
-                        }
-                    }
-                }
-
-                if !result.topics.isEmpty {
-                    SectionTitle("Topics")
-                    FlowLayout(spacing: 8) {
-                        ForEach(result.topics, id: \.self) { topic in
-                            Chip(title: topic, selected: keptTopics.contains(topic)) {
-                                if keptTopics.contains(topic) { keptTopics.remove(topic) } else { keptTopics.insert(topic) }
-                            }
                         }
                     }
                 }
@@ -261,9 +262,7 @@ struct DebriefView: View {
                     Text("Next nudge \(store.today.addingTimeInterval(Double(cadence) * 86_400).monthDay)").style(.footnote, Theme.secondary).fixedSize()
                 }
                 Picker("Water again in", selection: $cadence) {
-                    Text("2 weeks").tag(14)
-                    Text("1 month").tag(28)
-                    Text("3 months").tag(90)
+                    ForEach(Cadence.options(including: person.cadenceDays), id: \.self) { Text(Cadence.title($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
@@ -271,9 +270,7 @@ struct DebriefView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BigButton(title: "Save & grow \(person.firstName)'s tree") {
-                var final = result
-                final.topics = result.topics.filter(keptTopics.contains)
-                store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: final, closeness: closeness, cadenceDays: cadence)
+                store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: result, closeness: closeness, cadenceDays: cadence)
                 dismiss()
             }
             .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
@@ -299,7 +296,10 @@ struct ClosenessPicker: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                // Just the level. The little tree is decoration and would otherwise be read out as "Healthy tree".
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(level.title)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
     }

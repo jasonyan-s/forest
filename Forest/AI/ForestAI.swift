@@ -87,7 +87,6 @@ enum ForestAI {
 
     private static func usedRules(because reason: String) {
         lastSource = "Rules (\(reason))"
-        print("ForestAI: \(lastSource)")
     }
 
     private static let debriefInstructions = """

@@ -209,6 +209,7 @@ struct Chip: View {
             .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
             .padding(.horizontal, 16).frame(minHeight: 36)
             .background(selected ? tint : Theme.sunken, in: Capsule())
+            .tapArea(vertical: 4)
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -265,7 +266,7 @@ struct ZoomControl: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 36).opacity(enabled ? 1 : 0.3)
-                .contentShape(Rectangle())
+                .tapArea(vertical: 4)
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)
@@ -285,6 +286,29 @@ struct CircleIconButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// The "more" button at the top of a page. Edit and delete live here, away from the page's main action.
+struct MoreMenu<Items: View>: View {
+    var label: String
+    @ViewBuilder var items: Items
+
+    var body: some View {
+        Menu { items } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 44, height: 44).background(Theme.sunken, in: Circle())
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// Widens what can be tapped to at least 44 pt without changing how the control looks or what it pushes aside.
+    /// Goes on a button's label, after its background.
+    func tapArea(horizontal: CGFloat = 0, vertical: CGFloat = 0) -> some View {
+        padding(.horizontal, horizontal).padding(.vertical, vertical).contentShape(Rectangle())
+            .padding(.horizontal, -horizontal).padding(.vertical, -vertical)
     }
 }
 

@@ -65,7 +65,7 @@ struct HelloStylesView: View {
                     ForEach(colors, id: \.0) { name, color in
                         VStack(alignment: .leading, spacing: 4) {
                             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color).frame(height: 48)
-                                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                                .shadow(color: Theme.ink.opacity(0.08), radius: 3, y: 1)
                             Text(name).style(.caption, Theme.secondary)
                         }
                     }

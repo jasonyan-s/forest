@@ -40,7 +40,7 @@ The Forest screen is a world, not a grid: the islands sit in one tight group, li
 
 Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
-Paths is a map that branches like a mind map: you are in the middle, a thin branch runs to each island (drawn as it is on the Forest tab, with its trees on it), splits to the people on it you met on your own, and carries on to the people they introduced, getting thinner as it goes. Someone introduced by a person on another island sits on their introducer's branch. Big branches run up and down the screen, where a phone has room. Tap an island or a tree to light its branch back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
+Paths is a map that branches like a mind map: you are in the middle, a thin branch runs to each island that has people on it (drawn as it is on the Forest tab, with its trees on it), splits to the people on it you met on your own, and carries on to the people they introduced, getting thinner as it goes. Someone introduced by a person on another island sits on their introducer's branch. Big branches run up and down the screen, where a phone has room. Tap an island or a tree to light its branch back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
 
 Leaf categories: tap search on the Forest tab to see every category with its count, or type one ("travel"). A leaf's sheet also links to all leaves of its kind.
 
@@ -48,7 +48,7 @@ Planting a tree asks who introduced you. Type a name and pick the matching perso
 
 Not started: reconnect notifications, dark mode.
 
-Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11), and text fields are 36 pt tall.
+Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11, plus a 40 pt number for the one big figure on Water and the person page), and text fields are 36 pt tall.
 
 ## Apple Intelligence
 
@@ -88,9 +88,9 @@ Technical requirement 3. `Withering` in `Models.swift`, used by `ForestStore.hea
 - **Thirsty** until frequency × (1 + closeness × kind).
 - **Withering** after that. No chat yet is a sapling.
 
-Frequency is the person's "Water again in" choice (14, 28 or 90 days; a new tree starts on its island's rhythm). Closeness is how well you know them: Just met 0.6, Know a bit 0.8, Friendly 1.0, Close 1.2, Mentor 1.1. Kind belongs to the island: Friends 0.9, School 1.0, Work 1.1. You pick the kind when you make an island. So a work contact you are close to lasts longer once overdue than a friend you just met. The numbers are a first guess and easy to change.
+Frequency is the person's "Water again in" choice (2 weeks, 1 month or 3 months, plus whatever the person is already on, such as the 3 weeks some sample people have; a new tree starts on its island's rhythm). Closeness is how well you know them: Just met 0.6, Know a bit 0.8, Friendly 1.0, Close 1.2, Mentor 1.1. Kind belongs to the island: Friends 0.9, School 1.0, Work 1.1. You pick the kind when you make an island. So a work contact you are close to lasts longer once overdue than a friend you just met. The numbers are a first guess and easy to change.
 
-To see it run: JY → Hello world → Withering formula. The slider moves the app's idea of today forward by up to 120 days without touching the phone's clock; the whole app follows it (an amber "+N days" pill shows on Forest while it is on, tap it to come back).
+To see it run: JY → Hello world → Withering formula. The slider moves the app's idea of today forward by up to 120 days without touching the phone's clock; tree health, the chat lists, scheduling and island counts all follow it (an amber "+N days" pill shows on Forest while it is on, tap it to come back).
 
 ## Frame rate
 
@@ -99,6 +99,18 @@ Technical requirement 2 asks for pinch, zoom and pan at 60 fps or better. JY →
 While you pinch, or a zoom animates, each island is scaled as a picture; the trees are laid out again at the new size only once the zoom settles, one island per frame (`ForestMap`). Before this, every tree was laid out again on every frame of a pinch.
 
 Measured in the simulator only: panning 150 trees held 60 fps with no frame over 17 ms. Pinch readings in the simulator are not trustworthy: scripted touches stall it for up to half a second even with 18 trees. **Run the meter on the demo phone before the demo.**
+
+## Putting things right
+
+Anything saved can be changed or removed. Each sits under a "more" button (three dots) at the top of its page, away from the page's main action, and every delete asks first.
+
+- **A person:** their page → more → Edit (name, what they do, where you met, who introduced them, island, closeness, how often) or Delete (their leaves and chats go too). Renaming someone carries the new name to the trees they introduced.
+- **A leaf:** its sheet → more → Edit leaf (kind, topic, what they said) or Delete leaf.
+- **An island:** its page → more → Rename or Delete (everyone on it goes too). An empty island offers "Plant a tree on …", and the form opens on that island.
+- **A chat:** the person's "chats" sheet → the dots on a chat → Delete, or Cancel for one that is coming up. Plan ahead has the same Cancel for a booked chat, and a long press on a Chats row offers it too.
+- **Reset sample data** (JY menu) asks before it replaces the forest.
+
+There is no undo after a delete.
 
 ## Design checklist
 

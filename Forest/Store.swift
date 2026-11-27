@@ -173,7 +173,7 @@ final class ForestStore {
         people.filter { health(of: $0).needsWater }.sorted { weeksQuiet($0) > weeksQuiet($1) }
     }
 
-    /// Something concrete to open with: the oldest thing you said you'd do, else their newest leaf.
+    /// Something concrete to open with: an open to-do from their newest leaf that has one, else their newest leaf.
     func opener(for person: Person) -> (category: LeafCategory, text: String)? {
         for leaf in person.leaves.sorted(by: { $0.date > $1.date }) {
             if let todo = leaf.todos.first(where: { !$0.done }) { return (leaf.category, todo.text) }
@@ -182,8 +182,9 @@ final class ForestStore {
         return (leaf.category, "Ask about \(leaf.topic.lowercased())")
     }
 
-    var chatsToDebrief: [Chat] { chats.filter { !$0.debriefed && $0.date <= .now }.sorted { $0.date > $1.date } }
-    var chatsComingUp: [Chat] { chats.filter { $0.date > .now }.sorted { $0.date < $1.date } }
+    // "Now" here is `today`, so these follow the withering test's date like everything else.
+    var chatsToDebrief: [Chat] { chats.filter { !$0.debriefed && $0.date <= today }.sorted { $0.date > $1.date } }
+    var chatsComingUp: [Chat] { chats.filter { !$0.debriefed && $0.date > today }.sorted { $0.date < $1.date } }
     var chatsEarlier: [Chat] { chats.filter { $0.debriefed }.sorted { $0.date > $1.date } }
 
     // MARK: Changes
@@ -225,6 +226,61 @@ final class ForestStore {
         save()
     }
 
+    // MARK: Putting things right
+
+    /// Saves changes to someone already in the forest. A new name is carried over to the trees they introduced.
+    func update(_ person: Person) {
+        guard let p = people.firstIndex(where: { $0.id == person.id }) else { return }
+        let old = people[p].name
+        people[p] = person
+        if old != person.name {
+            for i in people.indices where people[i].introducedBy.caseInsensitiveCompare(old) == .orderedSame { people[i].introducedBy = person.name }
+        }
+        save()
+    }
+
+    /// Removes someone, with their leaves and every chat with them.
+    func deletePerson(_ id: UUID) {
+        people.removeAll { $0.id == id }
+        chats.removeAll { $0.personID == id }
+        save()
+    }
+
+    func update(_ leaf: Leaf, person personID: UUID) {
+        guard let p = people.firstIndex(where: { $0.id == personID }),
+              let l = people[p].leaves.firstIndex(where: { $0.id == leaf.id }) else { return }
+        people[p].leaves[l] = leaf
+        save()
+    }
+
+    func deleteLeaf(_ leafID: UUID, person personID: UUID) {
+        guard let p = people.firstIndex(where: { $0.id == personID }) else { return }
+        people[p].leaves.removeAll { $0.id == leafID }
+        save()
+    }
+
+    func renameIsland(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, let i = islands.firstIndex(where: { $0.id == id }) else { return }
+        islands[i].name = trimmed
+        save()
+    }
+
+    /// Removes an island and everyone on it.
+    func deleteIsland(_ id: UUID) {
+        let gone = Set(people.filter { $0.islandID == id }.map(\.id))
+        people.removeAll { gone.contains($0.id) }
+        chats.removeAll { gone.contains($0.personID) }
+        islands.removeAll { $0.id == id }
+        save()
+    }
+
+    /// Cancels a chat that is coming up, or removes one from the record. Leaves it grew stay.
+    func deleteChat(_ id: UUID) {
+        chats.removeAll { $0.id == id }
+        save()
+    }
+
     func toggleTodo(_ todoID: UUID, leaf leafID: UUID, person personID: UUID) {
         guard let p = people.firstIndex(where: { $0.id == personID }),
               let l = people[p].leaves.firstIndex(where: { $0.id == leafID }),
@@ -246,7 +302,7 @@ final class ForestStore {
         let cal = Calendar.current
         var made: [Chat] = []
         for (offset, id) in personIDs.enumerated() {
-            let day = cal.date(byAdding: .day, value: offset + 1, to: .now) ?? .now
+            let day = cal.date(byAdding: .day, value: offset + 1, to: today) ?? today
             let date = cal.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
             made.append(Chat(personID: id, date: date, kind: "Coffee"))
         }

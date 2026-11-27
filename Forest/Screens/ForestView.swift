@@ -13,6 +13,7 @@ struct ForestView: View {
 
     // The map's zoom and pan live here so the − and + beside search can drive them.
     @State private var mapScale: CGFloat = 1
+    @State private var confirmingReset = false
     @State private var mapOffset: CGSize = .zero
 
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -29,7 +30,7 @@ struct ForestView: View {
                         if searching {
                             Button("Cancel") { query = ""; searchFocused = false }
                                 .font(TextStyle.callout.font).foregroundStyle(Theme.pine)
-                                .frame(minHeight: 36).contentShape(Rectangle())
+                                .frame(minHeight: 36).tapArea(horizontal: 4, vertical: 4)
                         } else {
                             ZoomControl(canZoomOut: mapScale > 1.01, canZoomIn: mapScale < ForestMap.maxScale - 0.01,
                                         zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale > 1.7 ? 1.6 : 1 } },
@@ -90,12 +91,13 @@ struct ForestView: View {
                 Text("Forest").style(.largeTitle)
                 // Two separate things side by side: a count, and a link. No punctuation holding them together.
                 HStack(spacing: 10) {
-                    Text("\(store.people.count) people on \(store.islands.count) islands").style(.subhead, Theme.secondary)
+                    Text("\(store.people.count) \(store.people.count == 1 ? "person" : "people") on \(store.islands.count) \(store.islands.count == 1 ? "island" : "islands")")
+                        .style(.subhead, Theme.secondary)
                     let thirsty = store.needWater.count
                     if thirsty > 0 {
                         Button { app.tab = .water } label: {
-                            Text("\(thirsty) need water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.water)
-                                .frame(minHeight: 24).contentShape(Rectangle())
+                            Text("\(thirsty) \(thirsty == 1 ? "needs" : "need") water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.water)
+                                .tapArea(horizontal: 8, vertical: 14)
                         }
                         .buttonStyle(.plain)
                     } else {
@@ -109,6 +111,7 @@ struct ForestView: View {
                 Button { withAnimation(.snappy) { store.dayShift = 0 } } label: {
                     Label("+\(store.dayShift) days", systemImage: "xmark").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 12).frame(height: 36).background(Theme.thirsty.opacity(0.35), in: Capsule())
+                        .tapArea(vertical: 4)
                 }
                 .buttonStyle(PressStyle())
                 .padding(.top, 4)
@@ -116,11 +119,18 @@ struct ForestView: View {
             }
             Menu {
                 Button("Hello world", systemImage: "hand.wave") { showingHello = true }
-                Button("Reset sample data", systemImage: "arrow.counterclockwise") { store.reset() }
+                Button("Reset sample data", systemImage: "arrow.counterclockwise", role: .destructive) { confirmingReset = true }
             } label: {
                 Text("JY").style(.footnote).frame(width: 44, height: 44).background(Theme.pineTint, in: Circle())
             }
             .accessibilityLabel("Account")
+            // Reset sits one row under the test screens, so it asks first.
+            .confirmationDialog("Replace your forest with the sample one?", isPresented: $confirmingReset, titleVisibility: .visible) {
+                Button("Reset sample data", role: .destructive) { store.reset() }
+                Button("Keep my forest", role: .cancel) {}
+            } message: {
+                Text("Everyone, every leaf and every chat you added is removed.")
+            }
         }
         .padding(.top, 8)
     }
@@ -128,13 +138,13 @@ struct ForestView: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
-            TextField("Search people, topics, places", text: $query)
+            TextField("Search", text: $query)
                 .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
                 .focused($searchFocused)
                 .submitLabel(.search)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary) }
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary).tapArea(horizontal: 12, vertical: 12) }
                     .accessibilityLabel("Clear search")
             }
         }
@@ -238,9 +248,13 @@ struct Legend: View {
 
 struct IslandView: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var islandID: UUID
     @State private var selected: UUID?
+    @State private var renaming = false
+    @State private var newName = ""
+    @State private var confirmingDelete = false
     @State private var zoom: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
     private var scale: CGFloat { min(max(zoom * pinch, 1), 2.2) }
@@ -261,14 +275,37 @@ struct IslandView: View {
                     ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
                                 zoomOut: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = max(1, zoom - 0.6) } },
                                 zoomIn: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(2.2, zoom + 0.6) } })
+                    MoreMenu(label: "More for \(island.name)") {
+                        Button("Rename island", systemImage: "pencil") { newName = island.name; renaming = true }
+                        Button("Delete island", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                    }
+                }
+                .alert("Rename island", isPresented: $renaming) {
+                    TextField("Name", text: $newName)
+                    Button("Save name") { store.renameIsland(islandID, to: newName) }
+                    Button("Cancel", role: .cancel) {}
+                }
+                .confirmationDialog(people.isEmpty ? "Delete \(island.name)?" : "Delete \(island.name) and its \(people.count) \(people.count == 1 ? "tree" : "trees")?",
+                                    isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete island", role: .destructive) { dismiss(); store.deleteIsland(islandID) }
+                    Button("Keep island", role: .cancel) {}
+                } message: {
+                    if !people.isEmpty { Text("Their leaves and chats are deleted too.") }
                 }
 
                 VStack(spacing: 8) {
-                    IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
-                        withAnimation(.snappy) { selected = selected == id ? nil : id }
+                    // Zoomed in, the island is wider than its panel, so the panel scrolls both ways and no tree is out of reach.
+                    ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                        IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
+                            withAnimation(.snappy) { selected = selected == id ? nil : id }
+                        }
+                        .scaleEffect(scale)
+                        .frame(height: 260 * scale)
+                        .containerRelativeFrame(.horizontal) { width, _ in max(width, 290 * scale) }
                     }
-                    .scaleEffect(scale)
-                    .frame(height: 260 * scale)
+                    .defaultScrollAnchor(.center)
+                    .scrollDisabled(scale <= 1.01)
+                    .frame(height: 260 * min(scale, 1.3))
                     .zIndex(-1)
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
@@ -294,12 +331,14 @@ struct IslandView: View {
 
                 // Two facts about the island, said plainly. They were two stat tiles; they did not need boxes.
                 if !people.isEmpty {
-                    let chats = chatsThisTerm(people)
-                    Text("\(chats) \(chats == 1 ? "chat" : "chats") this term. \(mostWatered(people)) is the most watered.")
-                        .style(.subhead, Theme.secondary)
+                    Text(facts(people)).style(.subhead, Theme.secondary)
                 }
 
                 SectionTitle("People")
+                if people.isEmpty {
+                    Text("No one here yet").style(.subhead, Theme.secondary)
+                    BigButton(title: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
+                }
                 RowGroup(items: people) { person in
                     NavigationLink(value: Route.person(person.id)) {
                         PersonRow(person: person, health: store.health(of: person), detail: person.role,
@@ -316,17 +355,27 @@ struct IslandView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func chatsThisTerm(_ people: [Person]) -> Int {
-        let ids = Set(people.map(\.id))
-        let start = Date().addingTimeInterval(-120 * 86_400)
-        return store.chats.filter { ids.contains($0.personID) && $0.debriefed && $0.date > start }.count
+    /// Chats held with these people in the last 120 days, by person.
+    private func chatsThisTerm(_ people: [Person]) -> [(person: Person, count: Int)] {
+        let start = store.today.addingTimeInterval(-120 * 86_400)
+        return people.map { person in
+            (person, store.chats.filter { $0.personID == person.id && $0.debriefed && $0.date > start && $0.date <= store.today }.count)
+        }
     }
 
-    private func mostWatered(_ people: [Person]) -> String {
-        let top = people.max { store.chats(with: $0).filter(\.debriefed).count < store.chats(with: $1).filter(\.debriefed).count }
-        guard let top else { return "No one yet" }
-        let parts = top.name.split(separator: " ")
-        return parts.count > 1 ? "\(parts[0]) \(parts[1].prefix(1))." : top.name
+    /// How many chats, and who most of them were with when one person is clearly ahead.
+    /// It counts chats, so it says "most were with", not who is healthiest.
+    private func facts(_ people: [Person]) -> String {
+        let counts = chatsThisTerm(people).sorted { $0.count > $1.count }
+        let total = counts.reduce(0) { $0 + $1.count }
+        guard total > 0 else { return "No chats this term yet." }
+        var line = "\(total) \(total == 1 ? "chat" : "chats") this term."
+        if let top = counts.first, top.count > (counts.dropFirst().first?.count ?? 0) {
+            let parts = top.person.name.split(separator: " ")
+            // "Daniel O." already ends in a full stop.
+            line += parts.count > 1 ? " Most were with \(parts[0]) \(parts[1].prefix(1))." : " Most were with \(top.person.name)."
+        }
+        return line
     }
 }
 

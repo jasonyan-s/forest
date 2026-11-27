@@ -65,6 +65,7 @@ struct ChatsView: View {
             }
             .buttonStyle(.plain)
         }
+        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
     }
 
     private func upcoming(_ chat: Chat, _ person: Person) -> some View {
@@ -73,6 +74,7 @@ struct ChatsView: View {
                       value: chat.date.shortDay, state: chat.date.clock)
         }
         .buttonStyle(.plain)
+        .contextMenu { Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
     }
 
     private func earlier(_ chat: Chat, _ person: Person) -> some View {
@@ -81,6 +83,7 @@ struct ChatsView: View {
                       state: chat.leafCount == 0 ? "" : "\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")")
         }
         .buttonStyle(.plain)
+        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
     }
 
     /// "+" logs a chat that just happened: pick who it was with, then debrief.
@@ -89,8 +92,10 @@ struct ChatsView: View {
             ScrollView {
                 RowGroup(items: store.people.sorted { $0.name < $1.name }) { person in
                     Button {
+                        // If a chat with them is already waiting for its debrief, this is that chat, not a second one.
+                        let waiting = store.chatsToDebrief.first { $0.personID == person.id }
                         pickingPerson = false
-                        app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                        Task { try? await Task.sleep(for: .milliseconds(350)); app.debrief = DebriefTarget(personID: person.id, chatID: waiting?.id) }
                     } label: {
                         PersonRow(person: person, health: store.health(of: person), detail: person.role,
                                   value: store.quietValue(person), state: store.health(of: person).title)

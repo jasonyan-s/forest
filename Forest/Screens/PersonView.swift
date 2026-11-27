@@ -13,6 +13,8 @@ struct PersonView: View {
     @State private var category: LeafCategory?
     @State private var leafPulse = false
     @State private var shown = false
+    @State private var editing = false
+    @State private var confirmingDelete = false
 
     struct LeafRef: Identifiable { let id: UUID }
     enum Detail: String, Identifiable { case chats, todos; var id: String { rawValue } }
@@ -23,14 +25,33 @@ struct PersonView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
+                    HStack {
+                        CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
+                        Spacer()
+                        MoreMenu(label: "More for \(person.firstName)") {
+                            Button("Edit \(person.firstName)", systemImage: "pencil") { editing = true }
+                            Button("Delete \(person.firstName)", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                        }
+                    }
+                    .confirmationDialog("Delete \(person.firstName)'s tree?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete \(person.firstName)", role: .destructive) { dismiss(); store.deletePerson(personID) }
+                        Button("Keep \(person.firstName)", role: .cancel) {}
+                    } message: {
+                        Text("Their leaves and every chat with them are deleted too.")
+                    }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text(person.name).style(.largeTitle)
-                        Text(person.role).style(.subhead, Theme.secondary)
+                        if !person.role.isEmpty { Text(person.role).style(.subhead, Theme.secondary) }
+                        // The island's name is the way back up to the island.
                         if let island = store.island(person.islandID) {
-                            Text(island.name).style(.footnote).padding(.horizontal, 12).frame(minHeight: 28)
-                                .background(Theme.pineTint, in: Capsule())
+                            NavigationLink(value: Route.island(island.id)) {
+                                Text(island.name).style(.footnote, Theme.pine).padding(.horizontal, 12).frame(minHeight: 28)
+                                    .background(Theme.pineTint, in: Capsule())
+                                    .tapArea(vertical: 8)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(island.name) island")
                         }
                     }
 
@@ -42,6 +63,8 @@ struct PersonView: View {
                     }
 
                     knowCard(person, health) {
+                        // With no leaves yet there is nowhere to jump to, so it starts the first one.
+                        guard !person.leaves.isEmpty else { startDebrief(person); return }
                         // "n leaves" jumps down to the leaves and gives them a nudge so you see where you landed.
                         withAnimation(.snappy) { proxy.scrollTo("leaves", anchor: .top) }
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { leafPulse = true }
@@ -53,6 +76,7 @@ struct PersonView: View {
                         Button { startDebrief(person) } label: {
                             Label("Add leaf", systemImage: "plus").font(TextStyle.callout.font).foregroundStyle(Theme.pine)
                                 .padding(.horizontal, 14).frame(minHeight: 40).background(Theme.pineTint, in: Capsule())
+                                .tapArea(vertical: 2)
                         }
                         .buttonStyle(.plain)
                     }
@@ -102,6 +126,7 @@ struct PersonView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+            .sheet(isPresented: $editing) { PlantView(editing: person) }
             .navigationDestination(item: $category) { CategoryView(category: $0) }
         }
     }
@@ -138,7 +163,7 @@ struct PersonView: View {
                             .rotationEffect(.degrees(left ? -22 : 22))
                             // A pale edge so a green leaf still reads against a green canopy.
                             .shadow(color: Theme.surface, radius: 0.8).shadow(color: Theme.surface, radius: 0.8)
-                            .shadow(color: .black.opacity(0.2), radius: 3, y: 2)
+                            .shadow(color: Theme.ink.opacity(0.2), radius: 3, y: 2)
                             .offset(spot.leaf)
                         Text(category.title).style(.footnote)
                             .padding(.horizontal, 9).frame(height: 24)
@@ -194,6 +219,7 @@ struct PersonView: View {
             Text(title).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .background(Theme.sunken, in: Capsule())
+                .tapArea(vertical: 4)
         }
         .buttonStyle(PressStyle())
     }
@@ -243,6 +269,8 @@ struct LeafCard: View {
                 Text(leaf.topic).font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(leaf.category.title).style(.footnote, Theme.secondary)
                 Spacer()
+                // Picked to bring up next time, here or on Plan ahead.
+                if leaf.bringUp { Text("For next chat").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.pine) }
                 Text(leaf.date.monthDay).style(.footnote, Theme.secondary)
             }
             Text(leaf.text).style(.quote).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -307,20 +335,39 @@ struct LeafSheet: View {
     var leafID: UUID
     /// Opens every leaf of this kind across the forest.
     var onSeeAll: ((LeafCategory) -> Void)?
+    /// A copy being edited. Nothing changes in the forest until "Save changes".
+    @State private var draft: Leaf?
+    @State private var confirmingDelete = false
 
     var body: some View {
         if let leaf = store.person(personID)?.leaves.first(where: { $0.id == leafID }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top, spacing: 12) {
-                        LeafIcon(category: leaf.category, size: 44)
+                        LeafIcon(category: draft?.category ?? leaf.category, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(leaf.category.title) leaf").style(.footnote, Theme.secondary)
-                            Text(leaf.topic).style(.title)
+                            Text("\((draft?.category ?? leaf.category).title) leaf").style(.footnote, Theme.secondary)
+                            Text(draft == nil ? leaf.topic : "Edit leaf").style(.title)
                         }
                         Spacer()
-                        CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                        if draft == nil {
+                            MoreMenu(label: "More for this leaf") {
+                                Button("Edit leaf", systemImage: "pencil") { draft = leaf }
+                                Button("Delete leaf", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                            }
+                        }
+                        CircleIconButton(systemName: "xmark", label: draft == nil ? "Close" : "Discard changes") {
+                            if draft == nil { dismiss() } else { draft = nil }
+                        }
                     }
+                    .confirmationDialog("Delete this leaf?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete leaf", role: .destructive) { dismiss(); store.deleteLeaf(leafID, person: personID) }
+                        Button("Keep leaf", role: .cancel) {}
+                    } message: {
+                        if !leaf.todos.isEmpty { Text("Its to-dos are deleted too.") }
+                    }
+
+                    if draft != nil { editor } else {
                     Text("“\(leaf.text)”").style(.quote).fixedSize(horizontal: false, vertical: true)
                     Text(leaf.date.shortDay).style(.footnote, Theme.secondary)
 
@@ -339,6 +386,7 @@ struct LeafSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityValue(todo.done ? "Done" : "Not done")
                         }
                     }
 
@@ -362,10 +410,46 @@ struct LeafSheet: View {
                         store.setBringUp(!leaf.bringUp, leaf: leaf.id, person: personID)
                     }
                     .padding(.top, 4)
+                    }
                 }
                 .padding(20)
             }
             .background(Theme.surface)
+        }
+    }
+
+    /// The leaf's kind, topic and words as fields, with the save at the bottom, far from Delete in the menu above.
+    @ViewBuilder private var editor: some View {
+        if let binding = Binding($draft) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Kind").style(.footnote, Theme.secondary)
+                Picker("Kind", selection: binding.category) {
+                    ForEach(LeafCategory.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu).tint(Theme.pine)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 4).background(Theme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Topic").style(.footnote, Theme.secondary)
+                TextField("", text: binding.topic).font(TextStyle.callout.font).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel("Topic")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What they said").style(.footnote, Theme.secondary)
+                TextField("", text: binding.text, axis: .vertical).font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(2...8)
+                    .padding(12).background(Theme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel("What they said")
+            }
+            let ready = !binding.wrappedValue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            BigButton(title: "Save changes") {
+                store.update(binding.wrappedValue, person: personID)
+                draft = nil
+            }
+            .disabled(!ready).opacity(ready ? 1 : 0.4)
+            .padding(.top, 4)
         }
     }
 }
@@ -390,8 +474,7 @@ struct ChatHistorySheet: View {
                     if chats.isEmpty {
                         Text("No chats yet").style(.subhead, Theme.secondary)
                         BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
-                            dismiss()
-                            app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                            openDebrief(DebriefTarget(personID: person.id, chatID: store.chatsToDebrief.first { $0.personID == person.id }?.id), in: app, after: dismiss)
                         }
                     }
                     ForEach(chats) { chat in
@@ -400,8 +483,18 @@ struct ChatHistorySheet: View {
                                 Text(chat.place.isEmpty ? chat.kind : "\(chat.kind) at \(chat.place)").style(.headline)
                                 Spacer()
                                 Text(chat.date.monthDay).style(.footnote, Theme.secondary)
+                                let upcoming = !chat.debriefed && chat.date > store.today
+                                Menu {
+                                    Button(upcoming ? "Cancel this \(chat.kind.lowercased())" : "Delete chat", systemImage: "trash", role: .destructive) {
+                                        withAnimation(.snappy) { store.deleteChat(chat.id) }
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.secondary)
+                                        .frame(width: 32, height: 28).tapArea(horizontal: 6, vertical: 8)
+                                }
+                                .accessibilityLabel("More for this chat")
                             }
-                            if chat.date > .now {
+                            if !chat.debriefed && chat.date > store.today {
                                 Text("Coming up").style(.footnote, Theme.water)
                             } else if !chat.debriefed {
                                 Text("Needs a debrief").style(.footnote, Theme.water)
@@ -426,6 +519,15 @@ struct ChatHistorySheet: View {
     }
 }
 
+extension View {
+    /// Closes the sheet this is called from, then opens the debrief once the sheet is out of the way.
+    /// Opening a full-screen cover in the same instant a sheet closes can leave neither on screen.
+    @MainActor func openDebrief(_ target: DebriefTarget, in app: AppState, after dismiss: DismissAction) {
+        dismiss()
+        Task { try? await Task.sleep(for: .milliseconds(350)); app.debrief = target }
+    }
+}
+
 /// Everything you said you would do for one person, open ones first. Opened from "n to do" on their page.
 struct TodoSheet: View {
     @Environment(ForestStore.self) private var store
@@ -445,10 +547,9 @@ struct TodoSheet: View {
                         CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
                     }
                     if rows.isEmpty {
-                        Text("Nothing to do yet. Next steps from a debrief land here.").style(.subhead, Theme.secondary)
+                        Text("Nothing to do yet").style(.subhead, Theme.secondary)
                         BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
-                            dismiss()
-                            app.debrief = DebriefTarget(personID: person.id, chatID: nil)
+                            openDebrief(DebriefTarget(personID: person.id, chatID: store.chatsToDebrief.first { $0.personID == person.id }?.id), in: app, after: dismiss)
                         }
                     }
                     ForEach(rows, id: \.todo.id) { row in
@@ -470,6 +571,7 @@ struct TodoSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityValue(row.todo.done ? "Done" : "Not done")
                     }
                 }
                 .padding(20)

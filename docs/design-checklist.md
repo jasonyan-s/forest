@@ -56,3 +56,10 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
   - Needs a debrief: the far end holds the Debrief button, so the row says only what the chat was.
   - Do not build a person row by hand, and do not add a chevron, a third line or a second tree size.
 - **One hero number per screen, where the screen has one.** Water opens with how many trees need water. A person's page opens its card with how long since you spoke. Both use the `number` style (Fraunces 40) with plain words under it in grey. A screen that is a map or a form has none.
+
+## Edit and delete (2026-11-26)
+
+- Edit and delete sit under `MoreMenu` (three dots) at the top of a page or sheet, never beside the main action at the bottom (tip 5).
+- Every delete asks first, in a dialog whose buttons say what they do ("Delete leaf", "Keep leaf").
+- A control smaller than 44 pt gets `.tapArea(...)` on its label, which widens the touch area without changing the look.
+

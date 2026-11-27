@@ -43,6 +43,8 @@ final class AppState {
     var barHiders = 0
     var debrief: DebriefTarget?
     var planting = false
+    /// Set before `planting` to start the form on a given island.
+    var plantOn: UUID?
 }
 
 struct RootView: View {
@@ -173,7 +175,7 @@ struct TabBar: View {
         .padding(.horizontal, 8)
         .animation(.snappy(duration: 0.2), value: app.tab)
         .background {
-            Rectangle().fill(Theme.surface).shadow(color: .black.opacity(0.06), radius: 8, y: -2).ignoresSafeArea(edges: .bottom)
+            Rectangle().fill(Theme.surface).shadow(color: Theme.ink.opacity(0.06), radius: 8, y: -2).ignoresSafeArea(edges: .bottom)
         }
         .frame(height: TabBar.reserved, alignment: .bottom)
     }
@@ -226,7 +228,7 @@ struct TabBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Water, \(count) need water")
+        .accessibilityLabel("Water, \(count) \(count == 1 ? "needs" : "need") water")
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

@@ -11,13 +11,28 @@ struct PlanAheadView: View {
     @State private var copied: String?
     @State private var chosen: Set<UUID> = []
     @State private var loading = true
+    @State private var confirmingCancel = false
 
     var body: some View {
         if let person = store.person(personID) {
             let next = store.chatsComingUp.first { $0.personID == personID } ?? store.chatsToDebrief.first { $0.personID == personID }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
+                    HStack {
+                        CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
+                        Spacer()
+                        // Changing your mind about a chat that is booked.
+                        if let booked = store.chatsComingUp.first(where: { $0.personID == personID }) {
+                            MoreMenu(label: "More for this \(booked.kind.lowercased())") {
+                                Button("Cancel this \(booked.kind.lowercased())", systemImage: "trash", role: .destructive) { confirmingCancel = true }
+                            }
+                            .confirmationDialog("Cancel \(booked.kind.lowercased()) with \(person.firstName) on \(booked.date.shortDay)?",
+                                                isPresented: $confirmingCancel, titleVisibility: .visible) {
+                                Button("Cancel this \(booked.kind.lowercased())", role: .destructive) { store.deleteChat(booked.id) }
+                                Button("Keep it", role: .cancel) {}
+                            }
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Plan ahead").style(.largeTitle)
                         Text(next.map { "\($0.kind) with \(person.firstName) on \($0.date.shortDay) at \($0.date.clock)" } ?? "With \(person.firstName)")
@@ -69,6 +84,7 @@ struct PlanAheadView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityValue("Not done")
                         }
                     }
 
@@ -108,7 +124,7 @@ struct PlanAheadView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !loading {
                     let count = chosen.count
-                    BigButton(title: count == 0 ? "Done" : "Take \(count) \(count == 1 ? "topic" : "topics") to \(next?.kind.lowercased() ?? "your chat")") {
+                    BigButton(title: count == 0 ? "Back to \(person.firstName)" : "Take \(count) \(count == 1 ? "topic" : "topics") to \(next?.kind.lowercased() ?? "your chat")") {
                         take(person)
                     }
                     .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
@@ -121,19 +137,27 @@ struct PlanAheadView: View {
                 withAnimation(.snappy) { icebreakers = questions }
                 let found = await ForestAI.planAhead(for: person)
                 topics = found
-                chosen = Set(found.prefix(2).map(\.id))
+                // Start from what is already on the list for next time; with nothing picked yet, suggest the first two.
+                let kept = found.filter { leaf(for: $0, of: person)?.bringUp == true }
+                chosen = Set((kept.isEmpty ? Array(found.prefix(2)) : kept).map(\.id))
                 loading = false
             }
         }
     }
 
-    /// Chosen topics are pinned to the leaf they came from, so they show up at the next chat.
+    /// The leaf a suggested topic came from: the one with the same title, else the newest of its kind.
+    private func leaf(for topic: PrepTopic, of person: Person) -> Leaf? {
+        person.leaves.first { $0.topic.localizedCaseInsensitiveCompare(topic.title) == .orderedSame }
+            ?? person.leaves.filter { $0.category == topic.category }.max { $0.date < $1.date }
+    }
+
+    /// Marks the chosen topics' leaves "for next chat" and unmarks the ones left out.
+    /// The mark shows on the leaf's card and sheet on the person's page.
     private func take(_ person: Person) {
-        for topic in topics where chosen.contains(topic.id) {
-            let match = person.leaves.first { $0.topic.localizedCaseInsensitiveCompare(topic.title) == .orderedSame }
-                ?? person.leaves.filter { $0.category == topic.category }.max { $0.date < $1.date }
-            if let match { store.setBringUp(true, leaf: match.id, person: person.id) }
-        }
+        // Two topics can come from the same leaf, so work out the leaves first: picked wins over left out.
+        let picked = Set(topics.filter { chosen.contains($0.id) }.compactMap { leaf(for: $0, of: person)?.id })
+        let offered = Set(topics.compactMap { leaf(for: $0, of: person)?.id })
+        for id in offered { store.setBringUp(picked.contains(id), leaf: id, person: person.id) }
         dismiss()
     }
 }

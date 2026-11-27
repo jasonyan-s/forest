@@ -48,6 +48,12 @@ final class SpeechRecorder {
             request = req
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
+            // With no usable microphone the format is empty, and installing a tap on it would crash rather than throw.
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                errorMessage = "No microphone is available. You can type instead."
+                stop()
+                return
+            }
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                 self?.request?.append(buffer)

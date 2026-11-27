@@ -97,7 +97,8 @@ struct ForestMap: View {
                     .updating($pinch) { value, state, _ in state = value.magnification }
                     .onEnded { value in
                         let next = min(max(scale * value.magnification, 1), Self.maxScale)
-                        scaleSetByPinch = true
+                        // Only when the pinch really changes the scale; otherwise nothing clears the flag and the next + tap is ignored.
+                        scaleSetByPinch = next != scale
                         // The zoom is already where the fingers left it, so only the pan eases back into bounds.
                         scale = next
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {

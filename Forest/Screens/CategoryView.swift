@@ -83,5 +83,6 @@ struct CategoryPill: View {
         .padding(.horizontal, 12).frame(minHeight: 36)
         .background(Theme.surface, in: Capsule())
         .lift(.pill)
+        .tapArea(vertical: 4)
     }
 }
