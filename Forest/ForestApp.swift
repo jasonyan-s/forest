@@ -16,6 +16,9 @@ struct ForestApp: App {
                 .tint(Theme.pine)
                 // Dark values exist for every token, but the dark screens are not designed yet.
                 .preferredColorScheme(.light)
+                // Text grows with the phone's text size up to the largest standard size. Beyond that (the accessibility
+                // sizes) labels overlap on the map and names shrink to a letter, so the app holds at this size instead.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 }
@@ -78,7 +81,8 @@ struct RootView: View {
         // The bar floats over the screens; each screen reserves room for it with tabBarSpace().
         // (A safe-area inset set out here does not reach the views inside a NavigationStack.)
         .overlay(alignment: .bottom) {
-            if app.barHiders == 0 { TabBar() }
+            // Five labels share the width of the phone, so the bar stops growing a little earlier than the rest.
+            if app.barHiders == 0 { TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge) }
         }
         .ignoresSafeArea(.keyboard)
         .fullScreenCover(item: $app.debrief) { DebriefView(target: $0) }

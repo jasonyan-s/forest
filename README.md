@@ -100,6 +100,10 @@ While you pinch, or a zoom animates, each island is scaled as a picture; the tre
 
 Measured in the simulator only: panning 150 trees held 60 fps with no frame over 17 ms. Pinch readings in the simulator are not trustworthy: scripted touches stall it for up to half a second even with 18 trees. **Run the meter on the demo phone before the demo.**
 
+## Text size
+
+Text follows the phone's text size up to the largest standard size and holds there; the legend and tab bar stop one step earlier. At the accessibility sizes labels overlapped on the map and names shrank to a letter, and the layouts are not built to reflow that far.
+
 ## Putting things right
 
 Anything saved can be changed or removed. Each sits under a "more" button (three dots) at the top of its page, away from the page's main action. Deleting a person, a leaf or an island asks first, as does cancelling a chat from Plan ahead; deleting a chat from its own menu is the two taps of that menu.

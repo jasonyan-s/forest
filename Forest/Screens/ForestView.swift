@@ -236,12 +236,14 @@ struct Legend: View {
             ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
                 HStack(spacing: 3) {
                     TreeView(health: h, width: 16)
-                    Text(h.title).style(.caption, Theme.ink)
+                    Text(h.title).style(.caption, Theme.ink).lineLimit(1).fixedSize()
                 }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
         .background(Theme.surface, in: Capsule())
+        // Four words have to share one line across a phone, so the legend stops growing a little earlier than the rest.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
