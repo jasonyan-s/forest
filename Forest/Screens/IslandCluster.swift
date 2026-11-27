@@ -102,9 +102,12 @@ enum IslandCluster {
             guard !placed.isEmpty else { placed.append(i); continue }
             let pairs = placed.map { Pair(outlines[i], outlines[$0]) }
             var best: (cost: Double, at: Point)?
+            // Every 5° for a forest of up to seven islands; every 10° beyond that, where the islands are small
+            // and the work grows with the square of how many there are.
+            let turns = outlines.count > 7 ? 36 : 72
             for (k, j) in placed.enumerated() {
-                for step in 0..<72 {
-                    let angle = (Double(step) * 5 + 2.5) * .pi / 180
+                for step in 0..<turns {
+                    let angle = (Double(step) * 360 / Double(turns) + 2.5) * .pi / 180
                     let ux = cos(angle), uy = sin(angle)
                     // Slide in along this direction until it is just clear of island j.
                     var near = 0.0, far = 600.0

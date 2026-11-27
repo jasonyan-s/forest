@@ -185,7 +185,11 @@ struct ForestView: View {
                 Text(found.isEmpty ? "No trees mention “\(typed)”" : "\(found.count) \(found.count == 1 ? "tree mentions" : "trees mention") “\(typed)”")
                     .style(.headline)
                 if found.isEmpty {
-                    BigButton(title: "Plant a new tree") { query = ""; searchFocused = false; app.planting = true }
+                    BigButton(title: "Plant a new tree") {
+                        // What you searched for is most likely the name of who you want to plant.
+                        app.plantName = typed
+                        query = ""; searchFocused = false; app.planting = true
+                    }
                 }
             }
             if !found.isEmpty {

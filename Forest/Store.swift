@@ -52,6 +52,10 @@ final class ForestStore {
         self.islands = islands; self.people = people; self.chats = chats
     }
 
+    /// True for the frame-rate test's made-up forest, which is never saved. Its pages are for looking, so they
+    /// leave out the controls that would write to the real forest.
+    var isScratch: Bool { !persists }
+
     func save() {
         guard persists else { return }
         let snap = Snapshot(islands: islands, people: people, chats: chats, version: Self.dataVersion)

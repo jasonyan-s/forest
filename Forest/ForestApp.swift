@@ -48,6 +48,8 @@ final class AppState {
     var planting = false
     /// Set before `planting` to start the form on a given island.
     var plantOn: UUID?
+    /// Set before `planting` to start the form with a name already in it (a search that found no one).
+    var plantName: String?
 }
 
 struct RootView: View {

@@ -28,9 +28,11 @@ struct PersonView: View {
                     HStack {
                         CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                         Spacer()
-                        MoreMenu(label: "More for \(person.firstName)") {
-                            Button("Edit \(person.firstName)", systemImage: "pencil") { editing = true }
-                            Button("Delete \(person.firstName)", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                        if !store.isScratch {
+                            MoreMenu(label: "More for \(person.firstName)") {
+                                Button("Edit \(person.firstName)", systemImage: "pencil") { editing = true }
+                                Button("Delete \(person.firstName)", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                            }
                         }
                     }
                     .confirmationDialog("Delete \(person.firstName)'s tree?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -73,12 +75,14 @@ struct PersonView: View {
 
                     HStack {
                         SectionTitle("Leaves")
+                        if !store.isScratch {
                         Button { startDebrief(person) } label: {
                             Label("Add leaf", systemImage: "plus").font(TextStyle.callout.font).foregroundStyle(Theme.pine)
                                 .padding(.horizontal, 14).frame(minHeight: 40).background(Theme.pineTint, in: Capsule())
                                 .tapArea(vertical: 2)
                         }
                         .buttonStyle(.plain)
+                        }
                     }
                     .id("leaves")
                     ForEach(person.leaves.sorted { $0.date > $1.date }) { leaf in
@@ -107,7 +111,8 @@ struct PersonView: View {
             }
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) { actions(person) }
+            // Message, Plan ahead and Debrief act on the real forest, so the frame-rate test's made-up people do not get them.
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isScratch { actions(person) } }
             .hidesTabBar()
             .sheet(item: $openLeaf) { ref in
                 LeafSheet(personID: personID, leafID: ref.id) { kind in
@@ -249,6 +254,7 @@ struct PersonView: View {
     }
 
     private func startDebrief(_ person: Person) {
+        guard !store.isScratch else { return }
         let pending = store.chatsToDebrief.first { $0.personID == person.id }
         app.debrief = DebriefTarget(personID: person.id, chatID: pending?.id)
     }
@@ -479,9 +485,9 @@ struct ChatHistorySheet: View {
                     }
                     if chats.isEmpty {
                         Text("No chats yet").style(.subhead, Theme.secondary)
-                        BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
+                        if !store.isScratch { BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
                             openDebrief(DebriefTarget(personID: person.id, chatID: store.chatsToDebrief.first { $0.personID == person.id }?.id), in: app, after: dismiss)
-                        }
+                        } }
                     }
                     ForEach(chats) { chat in
                         VStack(alignment: .leading, spacing: 6) {
@@ -554,9 +560,9 @@ struct TodoSheet: View {
                     }
                     if rows.isEmpty {
                         Text("Nothing to do yet").style(.subhead, Theme.secondary)
-                        BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
+                        if !store.isScratch { BigButton(title: "Debrief a chat with \(person.firstName)", tint: Theme.water) {
                             openDebrief(DebriefTarget(personID: person.id, chatID: store.chatsToDebrief.first { $0.personID == person.id }?.id), in: app, after: dismiss)
-                        }
+                        } }
                     }
                     ForEach(rows, id: \.todo.id) { row in
                         Button { store.toggleTodo(row.todo.id, leaf: row.leaf.id, person: personID) } label: {

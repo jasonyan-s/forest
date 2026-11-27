@@ -127,6 +127,8 @@ struct PlantView: View {
                 // Started from an island's own page, the form opens on that island.
                 islandID = app.plantOn ?? store.islands.first?.id
                 app.plantOn = nil
+                if let carried = app.plantName, name.isEmpty { name = carried }
+                app.plantName = nil
             }
         }
         .onDisappear { recorder.stop() }
