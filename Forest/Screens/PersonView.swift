@@ -196,11 +196,13 @@ struct PersonView: View {
         let talked = store.chats(with: person).filter(\.debriefed)
         return VStack(alignment: .leading, spacing: 14) {
             // The one big number on this page: how long it has been, with plain words under it.
+            // Centred, like the timeline and the three buttons under it.
             if let hero = store.quietHero(person) {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 0) {
                     Text(hero.number).style(.number, health.needsWater ? Theme.onThirsty : Theme.ink)
                     Text(hero.label).style(.subhead, Theme.secondary)
                 }
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             }
             if !person.met.isEmpty { Text(person.met).style(.body) }

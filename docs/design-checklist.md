@@ -55,7 +55,7 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
   - Water: what to open with, then "7 wks" over "Withering" (or the day over the time once a chat is booked), then the tick.
   - Needs a debrief: the far end holds the Debrief button, so the row says only what the chat was.
   - Do not build a person row by hand, and do not add a chevron, a third line or a second tree size.
-- **One hero number per screen, where the screen has one.** Water opens with how many trees need water. A person's page opens its card with how long since you spoke. Both use the `number` style (Fraunces 40) with plain words under it in grey. A screen that is a map or a form has none.
+- **One hero number per screen, where the screen has one.** Water opens with how many trees need water. A person's page opens its card with how long since you spoke. Both use the `number` style (24 pt, the UI face, semibold) with plain words under it in grey. A screen that is a map or a form has none.
 
 ## Edit and delete (2026-11-26)
 

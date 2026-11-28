@@ -48,7 +48,7 @@ Planting a tree asks who introduced you. Type a name and pick the matching perso
 
 Not started: reconnect notifications, dark mode.
 
-Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11, plus a 40 pt number for the one big figure on Water and the person page), and text fields are 36 pt tall.
+Type sizes are one step smaller than the Figma text styles (30 / 22 / 18 / 16 / 15 / 14 / 13 / 12 / 11, plus a 24 pt number for the one leading figure on Water and the person page), and text fields are 36 pt tall.
 
 ## Apple Intelligence
 
