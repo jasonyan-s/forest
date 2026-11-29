@@ -278,11 +278,12 @@ struct DebriefView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BigButton(title: "Save & grow \(person.firstName)'s tree") {
                 let grewLeaf = !result.advice.trimmingCharacters(in: .whitespaces).isEmpty
+                let before = store.moment()
                 store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: result, closeness: closeness, cadenceDays: cadence)
                 dismiss()
                 // Say what the save did, on the screen underneath, with the tree as it is now.
                 app.confirm(grewLeaf ? "\(person.firstName)'s tree grew a leaf" : "\(person.firstName)'s tree is watered",
-                            health: store.person(person.id).map { store.health(of: $0) } ?? .healthy)
+                            health: store.person(person.id).map { store.health(of: $0) } ?? .healthy, kind: person.treeKind) { [store] in store.restore(before) }
             }
             .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
         }

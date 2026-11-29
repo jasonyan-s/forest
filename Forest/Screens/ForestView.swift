@@ -37,6 +37,8 @@ struct ForestView: View {
                                         zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale < 1.5 ? 1.6 : ForestMap.maxScale } })
                         }
                     }
+                    // What the four trees mean, at the top with the rest of the page's key, where you read before you look at the map.
+                    if !searching { Legend().frame(maxWidth: .infinity) }
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 8)
@@ -55,22 +57,6 @@ struct ForestView: View {
                         .scrollDismissesKeyboard(.immediately)
                 } else {
                     ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { namingIsland = true }
-                }
-            }
-            // The legend stays put above the tab bar instead of scrolling under it.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !searching {
-                    Legend().padding(.bottom, 4).frame(maxWidth: .infinity)
-                        .background {
-                            LinearGradient(stops: [.init(color: Theme.mapGround.opacity(0), location: 0), .init(color: Theme.mapGround, location: 0.2),
-                                                   .init(color: Theme.mapGround, location: 1)], startPoint: .top, endPoint: .bottom)
-                                .padding(.top, -30).padding(.bottom, -TabBar.reserved)
-                                .allowsHitTesting(false)
-                                // The fade is for islands that slide under the legend when you zoom in.
-                                // At 1× everything fits above it, so it stays off and nothing looks washed out.
-                                .opacity(mapScale > 1.01 ? 1 : 0)
-                                .animation(.easeOut(duration: 0.2), value: mapScale > 1.01)
-                        }
                 }
             }
             .tabBarSpace()
@@ -215,7 +201,7 @@ struct IslandTrees: View, Equatable {
     static func == (a: IslandTrees, b: IslandTrees) -> Bool { a.island == b.island && a.width == b.width }
 
     var body: some View {
-        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name) }, width: width)
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: width)
     }
 }
 
@@ -294,16 +280,21 @@ struct IslandView: View {
                 }
                 .confirmationDialog(people.isEmpty ? "Delete \(island.name)?" : "Delete \(island.name) and its \(people.count) \(people.count == 1 ? "tree" : "trees")?",
                                     isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete island", role: .destructive) { Haptic.warn(); dismiss(); store.deleteIsland(islandID) }
+                    Button("Delete island", role: .destructive) {
+                        let before = store.moment(), name = island.name
+                        Haptic.warn(); dismiss(); store.deleteIsland(islandID)
+                        app.confirm("Deleted \(name)", feel: false) { [store] in store.restore(before) }
+                    }
                     Button("Keep island", role: .cancel) {}
                 } message: {
                     if !people.isEmpty { Text("Their leaves and chats are deleted too.") }
                 }
 
                 VStack(spacing: 8) {
+                    Legend()
                     // Zoomed in, the island is wider than its panel, so the panel scrolls both ways and no tree is out of reach.
                     ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                        IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name) }, width: 290, selected: selected) { id in
+                        IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: 290, selected: selected) { id in
                             withAnimation(.snappy) { selected = selected == id ? nil : id }
                         }
                         .scaleEffect(scale)
@@ -324,7 +315,6 @@ struct IslandView: View {
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
-                    Legend()
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity)

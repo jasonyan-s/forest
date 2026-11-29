@@ -203,7 +203,7 @@ struct WitheringTestView: View {
         let w = store.withering(for: person)
         let health = store.health(of: person)
         return HStack(spacing: 12) {
-            TreeView(health: health, width: 36)
+            TreeView(health: health, kind: person.treeKind, width: 36)
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.name).style(.callout)
                 Text("\(person.closeness.title) on a \(island.kind.title.lowercased()) island, every \(w.frequencyDays) days").style(.footnote, Theme.secondary)

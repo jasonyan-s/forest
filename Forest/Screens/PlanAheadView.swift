@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PlanAheadView: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
     @State private var topics: [PrepTopic] = []
@@ -28,7 +29,11 @@ struct PlanAheadView: View {
                             }
                             .confirmationDialog("Cancel \(booked.kind.lowercased()) with \(person.firstName) on \(booked.date.shortDay)?",
                                                 isPresented: $confirmingCancel, titleVisibility: .visible) {
-                                Button("Cancel this \(booked.kind.lowercased())", role: .destructive) { store.deleteChat(booked.id) }
+                                Button("Cancel this \(booked.kind.lowercased())", role: .destructive) {
+                                    let before = store.moment()
+                                    Haptic.warn(); store.deleteChat(booked.id)
+                                    app.confirm("Cancelled the \(booked.kind.lowercased())", feel: false) { [store] in store.restore(before) }
+                                }
                                 Button("Keep it", role: .cancel) {}
                             }
                         }
@@ -132,9 +137,11 @@ struct PlanAheadView: View {
             }
             .task {
                 guard topics.isEmpty, icebreakers.isEmpty else { return }
+                // Something to open with straight away, from simple rules; the model's own questions replace them when they arrive.
+                icebreakers = Rules.icebreakers(for: person)
                 // One after the other: the on-device model answers one request at a time.
                 let questions = await ForestAI.icebreakers(for: person)
-                withAnimation(.snappy) { icebreakers = questions }
+                if !questions.isEmpty { withAnimation(.snappy) { icebreakers = questions } }
                 let found = await ForestAI.planAhead(for: person)
                 topics = found
                 // Start from what is already on the list for next time; with nothing picked yet, suggest the first two.

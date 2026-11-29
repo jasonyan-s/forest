@@ -33,13 +33,16 @@ struct ForestMap: View {
     /// Layouts already worked out, by screen size and forest. Shared by every map, so the work is not
     /// done again on each frame of a drag, nor each time you come back to the Forest tab.
     @MainActor private static var layouts: [String: [Slot]] = [:]
+    /// The layout on screen. While a new one is being worked out the old one stays, so nothing jumps to the middle.
+    @State private var shown: [Slot] = []
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
             let live = min(max(scale * pinch, 1), Self.maxScale)
             let shift = clamped(CGSize(width: offset.width + drag.width, height: offset.height + drag.height), at: live, in: size)
-            let slots = slots(in: size)
+            let plan = plan(in: size)
+            let slots = Self.layouts[plan.key] ?? shown
 
             ZStack {
                 ForEach(Array(store.islands.enumerated()), id: \.element.id) { index, island in
@@ -118,6 +121,21 @@ struct ForestMap: View {
                 }
             }
             .onAppear { floating = true }
+            // Before the first layout is ready there is nowhere to put the islands, so they wait out of sight.
+            .opacity(slots.isEmpty && !store.islands.isEmpty ? 0 : 1)
+            // Working out where the islands go takes a moment for a big forest. It happens off the main thread,
+            // so the page answers at once and the islands settle into place when the answer arrives.
+            .task(id: plan.key) {
+                if let known = Self.layouts[plan.key] { shown = known; return }
+                let spots = await Task.detached(priority: .userInitiated) {
+                    IslandCluster.place(people: plan.people, labels: plan.labels, in: plan.area)
+                }.value
+                guard !Task.isCancelled else { return }
+                let fresh = spots.map { Slot(centre: $0.centre, width: $0.width) }
+                if Self.layouts.count > 12 { Self.layouts.removeAll() }
+                Self.layouts[plan.key] = fresh
+                withAnimation(shown.isEmpty || reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.5, dampingFraction: 0.82)) { shown = fresh }
+            }
             // "New island" is an option, not a place: it stays at the bottom, in the middle, while the world moves under it.
             .overlay(alignment: .bottom) {
                 if !store.islands.isEmpty, let onNewIsland {
@@ -143,21 +161,15 @@ struct ForestMap: View {
 
     // MARK: Layout
 
-    /// Where each island sits at 1×.
-    /// The grouping itself is worked out in `IslandCluster`; it only changes when an island is added,
-    /// renamed or grows, so it is kept between frames.
-    private func slots(in size: CGSize) -> [Slot] {
+    /// What a layout depends on, and a key that changes only when one of those does: the screen, how many
+    /// people each island holds, and how wide each name is. The grouping itself is worked out in `IslandCluster`.
+    private func plan(in size: CGSize) -> (key: String, people: [Int], labels: [CGFloat], area: CGRect) {
         let people = store.islands.map { store.people(on: $0).count }
         // Roughly how wide each name pill is: the padding, the name and the head count.
         let labels = zip(store.islands, people).map { CGFloat(40 + $0.name.count * 6 + String($1).count * 9) }
-        let key = "\(size.width)x\(size.height):\(people):\(labels)"
-        if let known = Self.layouts[key] { return known }
         let top: CGFloat = 14, bottom: CGFloat = 48, side: CGFloat = 10   // clear of the header's fade, the New island button and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
-        let slots = IslandCluster.place(people: people, labels: labels, in: area).map { Slot(centre: $0.centre, width: $0.width) }
-        if Self.layouts.count > 12 { Self.layouts.removeAll() }
-        Self.layouts[key] = slots
-        return slots
+        return ("\(size.width)x\(size.height):\(people):\(labels)", people, labels, area)
     }
 
     /// How far apart islands move as you zoom. Less than the zoom itself, so islands grow

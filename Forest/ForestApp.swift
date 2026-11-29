@@ -53,10 +53,11 @@ final class AppState {
     /// The confirmation showing at the bottom of the screen, if any.
     var toast: Toast?
 
-    /// Confirms a save with a line of text, a tree and a tap you can feel.
-    func confirm(_ text: String, health: Health) {
-        Haptic.done()
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { toast = Toast(text: text, health: health) }
+    /// Says what just happened: a line of text, the tree if there is one, and Undo if it can be taken back.
+    /// A save also gives a tap you can feel; a delete has already given its own.
+    func confirm(_ text: String, health: Health? = nil, kind: TreeKind = .oak, feel: Bool = true, undo: (() -> Void)? = nil) {
+        if feel { Haptic.done() }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { toast = Toast(text: text, health: health, kind: kind, undo: undo) }
     }
 }
 
@@ -97,15 +98,26 @@ struct RootView: View {
         // A save says so: a line at the bottom for a couple of seconds, clear of the tab bar and of a page's own buttons.
         .overlay(alignment: .bottom) {
             if let toast = app.toast {
-                ToastView(toast: toast).id(toast.id)
-                    .padding(.bottom, TabBar.reserved + 6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .allowsHitTesting(false)
+                ToastView(toast: toast) {
+                    toast.undo?()
+                    Haptic.pick()
+                    withAnimation(.easeIn(duration: 0.2)) { app.toast = nil }
+                }
+                .id(toast.id)
+                // Above the tab bar and its raised Water button; on a page with its own bottom buttons, just above those.
+                .padding(.bottom, app.barHiders == 0 ? TabBar.reserved + 6 : 88)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(toast.undo != nil)
             }
         }
         .task(id: app.toast?.id) {
-            guard app.toast != nil else { return }
-            try? await Task.sleep(for: .milliseconds(2800))
+            guard let toast = app.toast else { return }
+            // Five seconds when there is something to undo, under three when it only confirms.
+            var stay = toast.undo == nil ? 2800 : 5000
+            #if DEBUG
+            if DebugLaunch.holdsToasts { stay = 60_000 }   // `-holdToasts`, for testing Undo by hand or by script
+            #endif
+            try? await Task.sleep(for: .milliseconds(stay))
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.25)) { app.toast = nil }
         }
@@ -125,6 +137,9 @@ enum DebugLaunch {
         guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
         return args[at + 1]
     }
+
+    /// `-holdToasts` keeps a confirmation up for a minute instead of a few seconds.
+    static var holdsToasts: Bool { ProcessInfo.processInfo.arguments.contains("-holdToasts") }
 
     static var tab: Tab? {
         switch value("-startTab") {

@@ -48,6 +48,15 @@ struct ChatsView: View {
         }
     }
 
+    /// Deletes or cancels a chat, with a line at the bottom that can bring it back.
+    private func remove(_ chat: Chat) {
+        let before = store.moment()
+        let upcoming = !chat.debriefed && chat.date > store.today
+        Haptic.warn()
+        withAnimation(.snappy) { store.deleteChat(chat.id) }
+        app.confirm(upcoming ? "Cancelled the \(chat.kind.lowercased())" : "Deleted the chat", feel: false) { [store] in store.restore(before) }
+    }
+
     private func detail(_ chat: Chat) -> String {
         chat.place.isEmpty ? chat.kind : "\(chat.kind) at \(chat.place)"
     }
@@ -65,7 +74,7 @@ struct ChatsView: View {
             }
             .buttonStyle(.plain)
         }
-        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
+        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
     private func upcoming(_ chat: Chat, _ person: Person) -> some View {
@@ -74,7 +83,7 @@ struct ChatsView: View {
                       value: chat.date.shortDay, state: chat.date.clock)
         }
         .buttonStyle(.plain)
-        .contextMenu { Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
+        .contextMenu { Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
     private func earlier(_ chat: Chat, _ person: Person) -> some View {
@@ -83,7 +92,7 @@ struct ChatsView: View {
                       state: chat.leafCount == 0 ? "" : "\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")")
         }
         .buttonStyle(.plain)
-        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.deleteChat(chat.id) } } }
+        .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
     /// "+" logs a chat that just happened: pick who it was with, then debrief.

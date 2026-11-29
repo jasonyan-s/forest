@@ -12,7 +12,7 @@ import CoreGraphics
 /// so a neighbour can tuck in beside a label. Nothing is random: the same forest on the same
 /// screen always gets the same map.
 enum IslandCluster {
-    struct Spot {
+    struct Spot: Sendable {
         var centre: CGPoint
         var width: CGFloat
     }

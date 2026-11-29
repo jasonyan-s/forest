@@ -14,6 +14,10 @@ struct PersonView: View {
     @State private var leafPulse = false
     @State private var shown = false
     @State private var editing = false
+    /// The kind of the leaf on its way to the tree, and how far along its arc it is (0 to 1).
+    @State private var flyingLeaf: LeafCategory?
+    @State private var flight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingDelete = false
 
     struct LeafRef: Identifiable { let id: UUID }
@@ -36,7 +40,11 @@ struct PersonView: View {
                         }
                     }
                     .confirmationDialog("Delete \(person.firstName)'s tree?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete \(person.firstName)", role: .destructive) { Haptic.warn(); dismiss(); store.deletePerson(personID) }
+                        Button("Delete \(person.firstName)", role: .destructive) {
+                            let before = store.moment(), name = person.firstName
+                            Haptic.warn(); dismiss(); store.deletePerson(personID)
+                            app.confirm("Deleted \(name)", feel: false) { [store] in store.restore(before) }
+                        }
                         Button("Keep \(person.firstName)", role: .cancel) {}
                     } message: {
                         Text("Their leaves and every chat with them are deleted too.")
@@ -111,6 +119,19 @@ struct PersonView: View {
             }
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
+            // A new leaf does not just appear: it flies up from the bottom of the page to the tree on an arc.
+            .onChange(of: person.leaves.count) { old, new in
+                guard new > old, !reduceMotion, let newest = store.person(personID)?.leaves.max(by: { $0.date < $1.date }) else { return }
+                flight = 0
+                flyingLeaf = newest.category
+                Task {
+                    // Let the debrief screen slide away first.
+                    try? await Task.sleep(for: .milliseconds(450))
+                    withAnimation(.easeInOut(duration: 0.9)) { flight = 1 }
+                    try? await Task.sleep(for: .milliseconds(1000))
+                    withAnimation(.easeOut(duration: 0.2)) { flyingLeaf = nil }
+                }
+            }
             // Message, Plan ahead and Debrief act on the real forest, so the frame-rate test's made-up people do not get them.
             .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isScratch { actions(person) } }
             .hidesTabBar()
@@ -151,10 +172,24 @@ struct PersonView: View {
             (CGSize(width: -22, height: -56), -46, -60), (CGSize(width: 44, height: -32), 68, -32),
             (CGSize(width: -56, height: 12), -80, 12), (CGSize(width: 10, height: -54), 34, -74),
         ]
-        let spots = health == .withering ? onBranches : onCanopy
+        // The other crowns are different shapes, so each has its own four places where a leaf sits on the foliage.
+        let onPine: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
+            (CGSize(width: -14, height: -58), -50, -62), (CGSize(width: 20, height: -24), 56, -26),
+            (CGSize(width: -28, height: 12), -68, 12), (CGSize(width: 30, height: 20), 68, 24),
+        ]
+        let onCypress: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
+            (CGSize(width: -10, height: -70), -48, -74), (CGSize(width: 12, height: -40), 52, -42),
+            (CGSize(width: -14, height: -8), -54, -8), (CGSize(width: 12, height: 22), 52, 24),
+        ]
+        let onAcacia: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
+            (CGSize(width: -46, height: -34), -84, -40), (CGSize(width: 2, height: -60), 40, -74),
+            (CGSize(width: 46, height: -30), 86, -30), (CGSize(width: -12, height: -22), -64, -6),
+        ]
+        let kind = person.treeKind
+        let spots = health == .withering ? onBranches : kind == .pine ? onPine : kind == .cypress ? onCypress : kind == .acacia ? onAcacia : onCanopy
         return ZStack {
             Ellipse().fill(Theme.meadow).frame(width: 280, height: 40).offset(y: 96)
-            TreeView(health: health, width: 190, hero: true)
+            TreeView(health: health, kind: kind, width: 190, hero: true)
                 .id(health)
                 .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
                 .scaleEffect(shown ? 1 : 0.8, anchor: .bottom)
@@ -185,6 +220,19 @@ struct PersonView: View {
             }
         }
         .frame(maxWidth: .infinity).frame(height: 240)
+        .overlay {
+            if let kind = flyingLeaf {
+                GeometryReader { geo in
+                    LeafIcon(category: kind, size: 30)
+                        .shadow(color: Theme.ink.opacity(0.2), radius: 3, y: 2)
+                        .modifier(ArcFlight(progress: flight,
+                                            from: CGPoint(x: geo.size.width - 60, y: geo.size.height + 330),
+                                            to: CGPoint(x: geo.size.width / 2 + 6, y: 78), rise: 60))
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: shown)
         .animation(.spring(response: 0.7, dampingFraction: 0.7), value: health)
         .onAppear { shown = true }
@@ -243,7 +291,13 @@ struct PersonView: View {
             .accessibilityLabel("Message \(person.firstName)")
 
             NavigationLink(value: Route.planAhead(person.id)) {
-                Text("Plan ahead").font(TextStyle.headline.font).foregroundStyle(Theme.onAccent)
+                // Plan ahead is the one screen written by the on-device model, so it carries that mark.
+                HStack(spacing: 6) {
+                    Image(systemName: UIImage(systemName: "apple.intelligence") != nil ? "apple.intelligence" : "sparkles")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Plan ahead").font(TextStyle.headline.font)
+                }
+                .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Theme.pine, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
@@ -338,6 +392,7 @@ private struct ChatTimeline: View {
 
 struct LeafSheet: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var personID: UUID
     var leafID: UUID
@@ -369,7 +424,11 @@ struct LeafSheet: View {
                         }
                     }
                     .confirmationDialog("Delete this leaf?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete leaf", role: .destructive) { Haptic.warn(); dismiss(); store.deleteLeaf(leafID, person: personID) }
+                        Button("Delete leaf", role: .destructive) {
+                            let before = store.moment()
+                            Haptic.warn(); dismiss(); store.deleteLeaf(leafID, person: personID)
+                            app.confirm("Deleted the leaf", feel: false) { [store] in store.restore(before) }
+                        }
                         Button("Keep leaf", role: .cancel) {}
                     } message: {
                         if !leaf.todos.isEmpty { Text("Its to-dos are deleted too.") }

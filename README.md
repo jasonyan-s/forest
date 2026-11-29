@@ -100,6 +100,10 @@ While you pinch, or a zoom animates, each island is scaled as a picture; the tre
 
 Measured in the simulator only: panning 150 trees held 60 fps with no frame over 17 ms. Pinch readings in the simulator are not trustworthy: scripted touches stall it for up to half a second even with 18 trees. **Run the meter on the demo phone before the demo.**
 
+## Trees
+
+People are drawn as one of four kinds of tree (oak, pine, cypress, acacia). A tree you never chose a kind for gets a steady one from its id, so a forest is mixed from the start; you can choose in the Plant and Edit forms. The kind says nothing about the person. A withering tree is bare and a sapling is a sprout whatever the kind.
+
 ## Text size
 
 Text follows the phone's text size up to the largest standard size and holds there; the legend and tab bar stop one step earlier. At the accessibility sizes labels overlapped on the map and names shrank to a letter, and the layouts are not built to reflow that far.
@@ -114,7 +118,7 @@ Anything saved can be changed or removed. Each sits under a "more" button (three
 - **A chat:** the person's "chats" sheet → the dots on a chat → Delete, or Cancel for one that is coming up. Plan ahead has the same Cancel for a booked chat, and a long press on a Chats row offers it too.
 - **Reset sample data** (JY menu) asks before it replaces the forest.
 
-There is no undo after a delete.
+A save or a delete shows a line at the bottom with Undo for five seconds, which puts the whole forest back as it was. (Deleting a chat from the person's chats sheet has no such line, because the sheet covers it.)
 
 ## Design checklist
 

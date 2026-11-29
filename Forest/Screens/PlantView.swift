@@ -12,6 +12,7 @@ struct PlantView: View {
     @State private var name = ""
     @State private var role = ""
     @State private var cadence = 28
+    @State private var tree: TreeKind = .oak
     @State private var met = ""
     @State private var introducedBy = ""
     @State private var islandID: UUID?
@@ -53,7 +54,7 @@ struct PlantView: View {
                     if !matches.isEmpty {
                         FlowLayout(spacing: 8) {
                             ForEach(Array(matches)) { person in
-                                Chip(title: person.name, leading: AnyView(TreeView(health: store.health(of: person), width: 16))) {
+                                Chip(title: person.name, leading: AnyView(TreeView(health: store.health(of: person), kind: person.treeKind, width: 16))) {
                                     introducedBy = person.name
                                 }
                             }
@@ -73,6 +74,11 @@ struct PlantView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("How well do you know them?").style(.footnote, Theme.secondary)
                     ClosenessPicker(selection: $closeness)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Tree").style(.footnote, Theme.secondary)
+                    TreePicker(selection: $tree)
                 }
 
                 if editing != nil {
@@ -109,6 +115,8 @@ struct PlantView: View {
                 }
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
+            // As a sheet (editing) the form starts at the sheet's rounded top edge, so the close button needs room to clear the corner.
+            .padding(.top, editing == nil ? 0 : 22)
         }
         .background(Theme.paper)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -122,13 +130,15 @@ struct PlantView: View {
         .onAppear {
             if let editing {
                 name = editing.name; role = editing.role; met = editing.met; introducedBy = editing.introducedBy
-                islandID = editing.islandID; closeness = editing.closeness; cadence = editing.cadenceDays
+                islandID = editing.islandID; closeness = editing.closeness; cadence = editing.cadenceDays; tree = editing.treeKind
             } else if islandID == nil {
                 // Started from an island's own page, the form opens on that island.
                 islandID = app.plantOn ?? store.islands.first?.id
                 app.plantOn = nil
                 if let carried = app.plantName, name.isEmpty { name = carried }
                 app.plantName = nil
+                // A new tree starts as a kind picked at random, so a forest planted without thinking about it is still mixed.
+                tree = TreeKind.allCases.randomElement() ?? .oak
             }
         }
         .onDisappear { recorder.stop() }
@@ -171,6 +181,7 @@ struct PlantView: View {
         person.islandID = islandID
         person.closeness = closeness
         person.cadenceDays = cadence
+        person.tree = tree
         store.update(person)
         Haptic.done()
         dismiss()
@@ -183,7 +194,7 @@ struct PlantView: View {
         // A new tree starts on its island's rhythm: every two weeks for friends, monthly for school and work.
         let person = Person(name: name.tidied, role: role.tidied, islandID: islandID, closeness: closeness,
                             cadenceDays: store.island(islandID)?.kind.rhythmDays ?? 28, met: met,
-                            introducedBy: introducedBy.tidied)
+                            introducedBy: introducedBy.tidied, tree: tree)
         let note = firstLeaf.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             var leaf: Leaf?
@@ -192,9 +203,36 @@ struct PlantView: View {
                 leaf = Leaf(category: sorted.category, topic: sorted.topic, text: sorted.advice.isEmpty ? note : sorted.advice,
                             date: store.today, todos: sorted.nextSteps)
             }
+            let before = store.moment()
             store.plant(person, firstLeaf: leaf)
             dismiss()
-            app.confirm("\(person.firstName)'s tree is planted", health: store.health(of: person))
+            app.confirm("\(person.firstName)'s tree is planted", health: store.health(of: person), kind: person.treeKind) { [store] in store.restore(before) }
+        }
+    }
+}
+
+/// The four kinds of tree, each drawn healthy with its name. Same shape as the closeness picker above it.
+struct TreePicker: View {
+    @Binding var selection: TreeKind
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(TreeKind.allCases) { kind in
+                let on = selection == kind
+                Button { Haptic.pick(); selection = kind } label: {
+                    VStack(spacing: 6) {
+                        TreeView(health: .healthy, kind: kind, width: 38).opacity(on ? 1 : 0.4)
+                        Text(kind.title).font(TextStyle.caption.font.weight(on ? .semibold : .medium)).foregroundStyle(Theme.ink)
+                        Capsule().fill(on ? Theme.pine : .clear).frame(width: 22, height: 3)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(kind.title) tree")
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
         }
     }
 }

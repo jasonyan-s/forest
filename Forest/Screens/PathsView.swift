@@ -338,7 +338,7 @@ struct PathsView: View {
             Button { withAnimation(.snappy) { selected = on ? nil : node.id } } label: {
                 VStack(spacing: 0) {
                     if let person = node.person {
-                        TreeView(health: store.health(of: person), width: treeWidth)
+                        TreeView(health: store.health(of: person), kind: person.treeKind, width: treeWidth)
                     } else {
                         Text(initials(node.name)).font(TextStyle.caption.font.weight(.semibold)).foregroundStyle(Theme.secondary)
                             .frame(width: treeWidth * 0.9, height: treeWidth * 0.9).background(Theme.surface, in: Circle())
@@ -360,7 +360,7 @@ struct PathsView: View {
     }
 
     private func islandTile(_ island: Island, width: CGFloat) -> IslandTile {
-        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name) }, width: width, thickness: max(3, width * 0.08))
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: width, thickness: max(3, width * 0.08))
     }
 
     private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {

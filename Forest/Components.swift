@@ -5,6 +5,8 @@ import SwiftUI
 /// A tree drawn from data. Geometry follows the Tree component in the Figma file (48 × 56 units).
 struct TreeView: View {
     var health: Health
+    /// Which tree to draw. Bare (withering) trees and saplings look the same for every kind.
+    var kind: TreeKind = .oak
     var width: CGFloat = 48
     /// The big tree on a person's page keeps its full canopy when thirsty.
     var hero = false
@@ -65,6 +67,12 @@ struct TreeView: View {
         trunk.addLine(to: CGPoint(x: 25.6, y: 53)); trunk.closeSubpath()
         ctx.fill(trunk, with: .color(Theme.trunk))
 
+        if kind != .oak {
+            crown(in: &ctx, full: health == .healthy || hero)
+            if health == .thirsty { fallen([(9, 44, Theme.thirsty), (39.5, 47.5, Theme.thirsty), (33, 52.6, Theme.thirsty)]) }
+            return
+        }
+
         if health == .healthy || hero {
             let c: [CGFloat] = [24, 4, 31, 4, 35, 9, 35, 14, 40, 15, 43, 20, 42, 26, 41, 32, 36, 36, 30, 35, 28, 38, 20, 38, 18, 35,
                                 12, 36, 7, 32, 6, 26, 5, 20, 8, 15, 13, 14, 13, 9, 17, 4, 24, 4]
@@ -80,6 +88,51 @@ struct TreeView: View {
         }
         if health == .thirsty {
             fallen([(9, 44, Theme.thirsty), (39.5, 47.5, Theme.thirsty), (33, 52.6, Theme.thirsty)])
+        }
+    }
+
+    /// The crown of a pine, a cypress or an acacia. A thirsty tree off the person page gets a smaller, amber one,
+    /// shrunk towards the top of the trunk, the way the oak's does.
+    private func crown(in ctx: inout GraphicsContext, full: Bool) {
+        func ellipse(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2))
+        }
+        let shrink = full ? CGAffineTransform.identity
+            : CGAffineTransform(translationX: 24, y: 38).scaledBy(x: 0.82, y: 0.82).translatedBy(x: -24, y: -38)
+        let body = GraphicsContext.Shading.color(health.color)
+        let light = GraphicsContext.Shading.color(health == .healthy ? Theme.healthyLight : Theme.surface.opacity(0.28))
+        func fill(_ path: Path, _ shading: GraphicsContext.Shading) { ctx.fill(path.applying(shrink), with: shading) }
+
+        switch kind {
+        case .oak:
+            break
+        case .pine:
+            // Three tiers, widest at the bottom, each with a paler sliver on its lit side.
+            for (apex, base, half) in [(18.0, 38.0, 17.0), (10.0, 28.0, 13.0), (3.0, 18.0, 9.0)] as [(CGFloat, CGFloat, CGFloat)] {
+                var tier = Path()
+                tier.move(to: CGPoint(x: 24, y: apex))
+                tier.addQuadCurve(to: CGPoint(x: 24 + half, y: base), control: CGPoint(x: 24 + half * 0.45, y: apex + (base - apex) * 0.62))
+                tier.addQuadCurve(to: CGPoint(x: 24 - half, y: base), control: CGPoint(x: 24, y: base + 3.5))
+                tier.addQuadCurve(to: CGPoint(x: 24, y: apex), control: CGPoint(x: 24 - half * 0.45, y: apex + (base - apex) * 0.62))
+                fill(tier, body)
+                var sliver = Path()
+                sliver.move(to: CGPoint(x: 23, y: apex + 3.5))
+                sliver.addQuadCurve(to: CGPoint(x: 24 - half * 0.62, y: base - 2.2), control: CGPoint(x: 24 - half * 0.34, y: apex + (base - apex) * 0.66))
+                sliver.addQuadCurve(to: CGPoint(x: 23, y: apex + 3.5), control: CGPoint(x: 24 - half * 0.1, y: base - 4.5))
+                fill(sliver, light)
+            }
+        case .cypress:
+            // One tall, narrow crown.
+            fill(ellipse(24, 21, 9.5, 18), body)
+            fill(ellipse(20.6, 13.5, 3, 6.5), light)
+            fill(ellipse(27.2, 27, 2, 3.6), light)
+        case .acacia:
+            // A flat, wide crown on a longer trunk.
+            fill(Path(CGRect(x: 22.6, y: 25, width: 2.8, height: 10)), .color(Theme.trunk))
+            fill(ellipse(24, 21.5, 19, 8), body)
+            fill(ellipse(24, 15.5, 13, 6.5), body)
+            fill(ellipse(15.5, 17.5, 6, 3), light)
+            fill(ellipse(32, 22.5, 4, 2.2), light)
         }
     }
 
@@ -113,7 +166,7 @@ struct LeafIcon: View {
 
 /// An isometric square island with one tree per person. Trees are buttons.
 struct IslandTile: View {
-    var trees: [(id: UUID, health: Health, name: String)]
+    var trees: [(id: UUID, health: Health, name: String, kind: TreeKind)]
     var width: CGFloat = 170
     var selected: UUID?
     var onTap: ((UUID) -> Void)?
@@ -168,7 +221,7 @@ struct IslandTile: View {
                 let c = centre(i, j)
                 let h = treeWidth * 56 / 48
                 Button { onTap?(tree.id) } label: {
-                    TreeView(health: tree.health, width: treeWidth)
+                    TreeView(health: tree.health, kind: tree.kind, width: treeWidth)
                         .background(alignment: .bottom) {
                             if selected == tree.id {
                                 Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: treeWidth * 0.8, height: treeWidth * 0.3).offset(y: 2)
@@ -366,7 +419,7 @@ struct PersonRow<Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            TreeView(health: health, width: 36)
+            TreeView(health: health, kind: person.treeKind, width: 36)
             // With a detail line the name and the value share a baseline. With none (someone planted without
             // "What they do"), the name sits level with the middle of the value and its state instead of floating at the top.
             HStack(alignment: detail.isEmpty ? .center : .firstTextBaseline, spacing: 10) {

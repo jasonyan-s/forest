@@ -232,6 +232,21 @@ final class ForestStore {
 
     // MARK: Putting things right
 
+    /// The whole forest as it is now, to go back to.
+    struct Moment {
+        fileprivate var islands: [Island]
+        fileprivate var people: [Person]
+        fileprivate var chats: [Chat]
+    }
+
+    func moment() -> Moment { Moment(islands: islands, people: people, chats: chats) }
+
+    /// Puts the forest back to an earlier moment. This is what Undo does.
+    func restore(_ moment: Moment) {
+        islands = moment.islands; people = moment.people; chats = moment.chats
+        save()
+    }
+
     /// Saves changes to someone already in the forest. A new name is carried over to the trees they introduced.
     func update(_ person: Person) {
         guard let p = people.firstIndex(where: { $0.id == person.id }) else { return }
