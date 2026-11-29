@@ -46,7 +46,9 @@ struct ForestView: View {
                 .background {
                     LinearGradient(stops: [.init(color: Theme.mapGround, location: 0), .init(color: Theme.mapGround, location: 0.8),
                                            .init(color: Theme.mapGround.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .padding(.bottom, -30)
+                        // Only over the map. Search results start right under the header, and a fade there would wash over the first row of pills.
+                        .padding(.bottom, searching ? 0 : -30)
+                        .opacity(searching ? 0 : 1)
                         .ignoresSafeArea(edges: .top)
                         .allowsHitTesting(false)
                 }
@@ -201,7 +203,7 @@ struct IslandTrees: View, Equatable {
     static func == (a: IslandTrees, b: IslandTrees) -> Bool { a.island == b.island && a.width == b.width }
 
     var body: some View {
-        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: width)
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind, $0.leafKinds) }, width: width)
     }
 }
 
@@ -294,7 +296,7 @@ struct IslandView: View {
                     Legend()
                     // Zoomed in, the island is wider than its panel, so the panel scrolls both ways and no tree is out of reach.
                     ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                        IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: 290, selected: selected) { id in
+                        IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name, $0.treeKind, $0.leafKinds) }, width: 290, selected: selected) { id in
                             withAnimation(.snappy) { selected = selected == id ? nil : id }
                         }
                         .scaleEffect(scale)

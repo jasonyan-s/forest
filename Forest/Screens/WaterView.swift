@@ -43,10 +43,12 @@ struct WaterView: View {
             VStack(alignment: .leading, spacing: 12) {
                 header("Water this week")
                 // The one big number on this screen: how many, then plain words for what.
-                VStack(alignment: .leading, spacing: 0) {
+                // Centred and the same size as the "2 weeks" on a person's page, so the leading figure looks the same everywhere.
+                VStack(spacing: 0) {
                     Text("\(store.needWater.count)").style(.number)
                     Text(store.needWater.count == 1 ? "tree needs water" : "trees need water").style(.subhead, Theme.secondary)
                 }
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

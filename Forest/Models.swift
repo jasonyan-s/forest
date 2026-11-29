@@ -141,7 +141,7 @@ struct Leaf: Identifiable, Codable, Hashable {
 /// The kind of tree someone is drawn as. It says nothing about them: it is there so a forest is not one tree repeated,
 /// and so you can tell people apart by shape. You can pick one when you plant or edit a tree.
 enum TreeKind: String, Codable, CaseIterable, Identifiable {
-    case oak, pine, cypress, acacia
+    case oak, pine, cypress, acacia, palm, willow, baobab, cedar
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
@@ -164,6 +164,11 @@ struct Person: Identifiable, Codable, Hashable {
 
     /// The tree they are drawn as: your pick, or a steady choice made from their id so the forest is mixed from the start.
     var treeKind: TreeKind { tree ?? TreeKind.allCases[Int(id.uuid.0) % TreeKind.allCases.count] }
+
+    /// The kinds of leaf they have, newest first, at most four: the leaves their tree shows.
+    var leafKinds: [LeafCategory] {
+        Array(leaves.sorted { $0.date > $1.date }.reduce(into: [LeafCategory]()) { if !$0.contains($1.category) { $0.append($1.category) } }.prefix(4))
+    }
 
     var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
     var initials: String { name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined() }

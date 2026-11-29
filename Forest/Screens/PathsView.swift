@@ -360,7 +360,7 @@ struct PathsView: View {
     }
 
     private func islandTile(_ island: Island, width: CGFloat) -> IslandTile {
-        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind) }, width: width, thickness: max(3, width * 0.08))
+        IslandTile(trees: store.people(on: island).map { ($0.id, store.health(of: $0), $0.name, $0.treeKind, []) }, width: width, thickness: max(3, width * 0.08))
     }
 
     private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {

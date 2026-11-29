@@ -102,7 +102,7 @@ Measured in the simulator only: panning 150 trees held 60 fps with no frame over
 
 ## Trees
 
-People are drawn as one of four kinds of tree (oak, pine, cypress, acacia). A tree you never chose a kind for gets a steady one from its id, so a forest is mixed from the start; you can choose in the Plant and Edit forms. The kind says nothing about the person. A withering tree is bare and a sapling is a sprout whatever the kind.
+People are drawn as one of eight kinds of tree (oak, pine, cypress, acacia, palm, willow, baobab, cedar). Trees on the Forest map and on an island carry up to four of the person's leaves, one per kind of leaf, each with a white edge so it shows against the crown. A tree you never chose a kind for gets a steady one from its id, so a forest is mixed from the start; you can choose in the Plant and Edit forms. The kind says nothing about the person. A withering tree is bare and a sapling is a sprout whatever the kind.
 
 ## Text size
 

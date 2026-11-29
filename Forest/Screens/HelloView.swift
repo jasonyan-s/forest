@@ -98,7 +98,7 @@ struct HelloStylesView: View {
                         }
                     }
                 }
-                IslandTile(trees: [Health.healthy, .thirsty, .healthy, .withering, .sapling, .healthy].enumerated().map { (UUID(), $1, "", TreeKind.allCases[$0 % TreeKind.allCases.count]) }, width: 220)
+                IslandTile(trees: [Health.healthy, .thirsty, .healthy, .withering, .sapling, .healthy].enumerated().map { (UUID(), $1, "", TreeKind.allCases[$0 % TreeKind.allCases.count], []) }, width: 220)
 
                 SectionTitle("Leaves")
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 12) {

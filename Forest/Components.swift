@@ -10,12 +10,15 @@ struct TreeView: View {
     var width: CGFloat = 48
     /// The big tree on a person's page keeps its full canopy when thirsty.
     var hero = false
+    /// Leaves to draw on the tree, one per kind of leaf, for the trees on the map. The person page hangs its own, as buttons.
+    var leaves: [LeafCategory] = []
 
     var body: some View {
         Canvas { ctx, size in
             let s = size.width / 48
             ctx.scaleBy(x: s, y: s)
             draw(in: &ctx)
+            drawLeaves(in: &ctx)
         }
         .frame(width: width, height: width * 56 / 48)
         .accessibilityLabel("\(health.title) tree")
@@ -61,11 +64,13 @@ struct TreeView: View {
             return
         }
 
-        var trunk = Path()
-        trunk.move(to: CGPoint(x: 22.4, y: 53)); trunk.addLine(to: CGPoint(x: 22.6, y: 34))
-        trunk.addQuadCurve(to: CGPoint(x: 25.4, y: 34), control: CGPoint(x: 24, y: 31.5))
-        trunk.addLine(to: CGPoint(x: 25.6, y: 53)); trunk.closeSubpath()
-        ctx.fill(trunk, with: .color(Theme.trunk))
+        if !ownTrunk {
+            var trunk = Path()
+            trunk.move(to: CGPoint(x: 22.4, y: 53)); trunk.addLine(to: CGPoint(x: 22.6, y: 34))
+            trunk.addQuadCurve(to: CGPoint(x: 25.4, y: 34), control: CGPoint(x: 24, y: 31.5))
+            trunk.addLine(to: CGPoint(x: 25.6, y: 53)); trunk.closeSubpath()
+            ctx.fill(trunk, with: .color(Theme.trunk))
+        }
 
         if kind != .oak {
             crown(in: &ctx, full: health == .healthy || hero)
@@ -91,17 +96,48 @@ struct TreeView: View {
         }
     }
 
-    /// The crown of a pine, a cypress or an acacia. A thirsty tree off the person page gets a smaller, amber one,
-    /// shrunk towards the top of the trunk, the way the oak's does.
+    /// The leaves, in the same places as on the person page, each with a white edge so it shows against the crown.
+    private func drawLeaves(in ctx: inout GraphicsContext) {
+        guard !leaves.isEmpty, health != .sapling else { return }
+        let spots = LeafSpots.on(kind, withering: health == .withering)
+        // A thirsty tree on the map has a smaller crown, so its leaves move in with it.
+        let small = health == .thirsty && !hero
+        let pivot: CGFloat = ownTrunk ? 53 : 38
+        for (spot, category) in zip(spots, leaves) {
+            var at = LeafSpots.unit(spot)
+            if small { at = CGPoint(x: 24 + (at.x - 24) * 0.82, y: pivot + (at.y - pivot) * 0.82) }
+            var c = ctx
+            c.translateBy(x: at.x, y: at.y)
+            c.rotate(by: .degrees(spot.labelX < 0 ? -22 : 22))
+            let half: CGFloat = health == .withering ? 4.4 : 5.2
+            let box = CGRect(x: -half, y: -half, width: half * 2, height: half * 2)
+            var edge = c.resolve(Image(category.asset).renderingMode(.template))
+            edge.shading = .color(Theme.surface)
+            for (dx, dy) in [(-0.7, 0), (0.7, 0), (0, -0.7), (0, 0.7), (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)] as [(CGFloat, CGFloat)] {
+                c.draw(edge, in: box.offsetBy(dx: dx, dy: dy))
+            }
+            c.draw(Image(category.asset), in: box)
+        }
+    }
+
+    /// A palm leans and a baobab is mostly trunk, so they draw their own instead of the straight one the others share.
+    private var ownTrunk: Bool { kind == .palm || kind == .baobab }
+
+    /// The crown of every kind but the oak. A thirsty tree off the person page gets a smaller, amber one,
+    /// shrunk towards the top of the trunk, the way the oak's does (the whole tree, for the two with their own trunk).
     private func crown(in ctx: inout GraphicsContext, full: Bool) {
         func ellipse(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
             Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2))
         }
+        let pivot: CGFloat = ownTrunk ? 53 : 38
         let shrink = full ? CGAffineTransform.identity
-            : CGAffineTransform(translationX: 24, y: 38).scaledBy(x: 0.82, y: 0.82).translatedBy(x: -24, y: -38)
+            : CGAffineTransform(translationX: 24, y: pivot).scaledBy(x: 0.82, y: 0.82).translatedBy(x: -24, y: -pivot)
         let body = GraphicsContext.Shading.color(health.color)
         let light = GraphicsContext.Shading.color(health == .healthy ? Theme.healthyLight : Theme.surface.opacity(0.28))
         func fill(_ path: Path, _ shading: GraphicsContext.Shading) { ctx.fill(path.applying(shrink), with: shading) }
+        func wood(_ path: Path, _ width: CGFloat) {
+            ctx.stroke(path.applying(shrink), with: .color(Theme.trunk), style: StrokeStyle(lineWidth: width, lineCap: .round))
+        }
 
         switch kind {
         case .oak:
@@ -133,6 +169,64 @@ struct TreeView: View {
             fill(ellipse(24, 15.5, 13, 6.5), body)
             fill(ellipse(15.5, 17.5, 6, 3), light)
             fill(ellipse(32, 22.5, 4, 2.2), light)
+        case .palm:
+            // A leaning trunk with six fronds arching out from its top. Each frond is a crescent: out along one curve, back along a flatter one.
+            var stem = Path()
+            stem.move(to: CGPoint(x: 23, y: 53)); stem.addQuadCurve(to: CGPoint(x: 27, y: 20), control: CGPoint(x: 21.5, y: 34))
+            wood(stem, 3.2)
+            let top = CGPoint(x: 27, y: 20)
+            let fronds: [(tip: CGPoint, out: CGPoint, back: CGPoint, lit: Bool)] = [
+                (CGPoint(x: 5, y: 29), CGPoint(x: 9, y: 10), CGPoint(x: 19, y: 22), false),
+                (CGPoint(x: 8, y: 11), CGPoint(x: 18, y: 4), CGPoint(x: 20, y: 15), true),
+                (CGPoint(x: 20, y: 2), CGPoint(x: 28.5, y: 7), CGPoint(x: 21, y: 13), false),
+                (CGPoint(x: 37, y: 3), CGPoint(x: 28, y: 7), CGPoint(x: 34.5, y: 13), true),
+                (CGPoint(x: 45, y: 12), CGPoint(x: 37, y: 5), CGPoint(x: 35, y: 16), false),
+                (CGPoint(x: 46, y: 30), CGPoint(x: 44, y: 11), CGPoint(x: 35, y: 22), false),
+            ]
+            for frond in fronds {
+                var p = Path()
+                p.move(to: top); p.addQuadCurve(to: frond.tip, control: frond.out); p.addQuadCurve(to: top, control: frond.back)
+                fill(p, body)
+                if frond.lit { fill(p, light) }
+            }
+            fill(ellipse(27, 20, 3, 2.6), body)
+        case .willow:
+            // A round head with strands hanging from it, longest near the sides.
+            let strands: [(x: CGFloat, top: CGFloat, bottom: CGFloat, lit: Bool)] = [
+                (8.6, 17, 39, false), (13.4, 20, 45, true), (18.3, 24, 37, false), (29.7, 24, 36, false), (34.6, 20, 46, false), (39.4, 17, 40, true),
+            ]
+            for s in strands {
+                let p = Path(roundedRect: CGRect(x: s.x - 2.3, y: s.top, width: 4.6, height: s.bottom - s.top), cornerRadius: 2.3)
+                fill(p, body)
+                if s.lit { fill(p, light) }
+            }
+            fill(ellipse(24, 17, 17.5, 13), body)
+            fill(ellipse(17.5, 10.5, 6, 4), light)
+        case .baobab:
+            // A fat bottle of a trunk, three stubby branches, a small tuft on each.
+            var bottle = Path()
+            bottle.move(to: CGPoint(x: 16.5, y: 53))
+            bottle.addCurve(to: CGPoint(x: 20, y: 21), control1: CGPoint(x: 15, y: 40), control2: CGPoint(x: 20.5, y: 33))
+            bottle.addLine(to: CGPoint(x: 28, y: 21))
+            bottle.addCurve(to: CGPoint(x: 31.5, y: 53), control1: CGPoint(x: 27.5, y: 33), control2: CGPoint(x: 33, y: 40))
+            bottle.closeSubpath()
+            fill(bottle, .color(Theme.trunk))
+            for (x1, y1, x2, y2) in [(21.5, 22, 13.5, 14.5), (24, 22, 24, 11), (26.5, 22, 34.5, 14.5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                var branch = Path(); branch.move(to: CGPoint(x: x1, y: y1)); branch.addLine(to: CGPoint(x: x2, y: y2))
+                wood(branch, 2.8)
+            }
+            fill(ellipse(12.5, 13, 8, 5.2), body)
+            fill(ellipse(35.5, 13, 8, 5.2), body)
+            fill(ellipse(24, 8.5, 8.5, 5.6), body)
+            fill(ellipse(10.5, 11.5, 3, 1.8), light)
+            fill(ellipse(21.5, 7, 3.4, 2), light)
+        case .cedar:
+            // Flat pads of foliage stepping up a bare trunk, one side then the other.
+            fill(Path(CGRect(x: 22.7, y: 9, width: 2.6, height: 26)), .color(Theme.trunk))
+            for (cx, cy, rx) in [(33, 31, 11), (15, 24.5, 12), (32, 17, 10.5), (23, 8.5, 9.5)] as [(CGFloat, CGFloat, CGFloat)] {
+                fill(ellipse(cx, cy, rx, 4.6), body)
+                fill(ellipse(cx - rx * 0.3, cy - 1.6, rx * 0.42, 1.5), light)
+            }
         }
     }
 
@@ -150,15 +244,96 @@ struct TreeView: View {
     }
 }
 
+// MARK: Where leaves sit
+
+/// Up to four places a leaf sits on each kind of tree, and where its label goes on a person's page.
+/// Measured in points from the middle of the big tree on that page ({heroWidth} wide); the small trees on the map scale the same places down.
+/// A full crown carries leaves on the foliage; a withered tree has only branches, so they hang on the tips.
+/// Palm: one on each of four fronds. Willow: two on the head, two on the strands. Baobab: the three tufts and the trunk. Cedar: one on each pad.
+enum LeafSpots {
+    /// leaf: where the leaf sits. labelX: where its label starts (negative = left of the tree). labelY: the label's height.
+    typealias Spot = (leaf: CGSize, labelX: CGFloat, labelY: CGFloat)
+    static let heroWidth: CGFloat = 190
+
+    static func on(_ kind: TreeKind, withering: Bool) -> [Spot] {
+        if withering { return onBranches }
+        return switch kind {
+        case .oak: onCanopy
+        case .pine: onPine
+        case .cypress: onCypress
+        case .acacia: onAcacia
+        case .palm: onPalm
+        case .willow: onWillow
+        case .baobab: onBaobab
+        case .cedar: onCedar
+        }
+    }
+
+    /// The same place in the tree's own 48 × 56 drawing units.
+    static func unit(_ spot: Spot) -> CGPoint {
+        CGPoint(x: 24 + spot.leaf.width * 48 / heroWidth, y: 28 + spot.leaf.height * 48 / heroWidth)
+    }
+
+    private static let onCanopy: [Spot] = [
+        (CGSize(width: -40, height: -52), -74, -52), (CGSize(width: 24, height: -68), 56, -68),
+        (CGSize(width: 50, height: -10), 86, -10), (CGSize(width: -46, height: 8), -84, 8),
+    ]
+    private static let onBranches: [Spot] = [
+        (CGSize(width: -22, height: -56), -46, -60), (CGSize(width: 44, height: -32), 68, -32),
+        (CGSize(width: -56, height: 12), -80, 12), (CGSize(width: 10, height: -54), 34, -74),
+    ]
+    private static let onPine: [Spot] = [
+        (CGSize(width: -14, height: -58), -50, -62), (CGSize(width: 20, height: -24), 56, -26),
+        (CGSize(width: -28, height: 12), -68, 12), (CGSize(width: 30, height: 20), 68, 24),
+    ]
+    private static let onCypress: [Spot] = [
+        (CGSize(width: -10, height: -70), -48, -74), (CGSize(width: 12, height: -40), 52, -42),
+        (CGSize(width: -14, height: -8), -54, -8), (CGSize(width: 12, height: 22), 52, 24),
+    ]
+    private static let onAcacia: [Spot] = [
+        (CGSize(width: -46, height: -34), -84, -40), (CGSize(width: 2, height: -60), 40, -74),
+        (CGSize(width: 46, height: -30), 86, -30), (CGSize(width: -12, height: -22), -64, -6),
+    ]
+    private static let onPalm: [Spot] = [
+        (CGSize(width: -40, height: -66), -76, -76), (CGSize(width: 34, height: -74), 70, -84),
+        (CGSize(width: 58, height: -34), 94, -24), (CGSize(width: -52, height: -30), -90, -20),
+    ]
+    private static let onWillow: [Spot] = [
+        (CGSize(width: -32, height: -68), -70, -76), (CGSize(width: 32, height: -56), 72, -60),
+        (CGSize(width: 50, height: 22), 88, 24), (CGSize(width: -50, height: 18), -88, 18),
+    ]
+    private static let onBaobab: [Spot] = [
+        (CGSize(width: -46, height: -58), -84, -62), (CGSize(width: 0, height: -78), 38, -94),
+        (CGSize(width: 46, height: -58), 84, -54), (CGSize(width: 0, height: 44), 44, 44),
+    ]
+    private static let onCedar: [Spot] = [
+        (CGSize(width: -4, height: -78), -42, -86), (CGSize(width: 34, height: -44), 74, -44),
+        (CGSize(width: -36, height: -14), -76, -14), (CGSize(width: 38, height: 12), 76, 14),
+    ]
+}
+
 // MARK: Leaf
 
 struct LeafIcon: View {
     var category: LeafCategory
     var size: CGFloat = 18
+    /// A white edge this wide all round the leaf, for a leaf that sits on a tree: most leaves are green, and so is the tree.
+    var edge: CGFloat = 0
 
     var body: some View {
-        Image(category.asset).resizable().scaledToFit().frame(width: size, height: size)
-            .accessibilityLabel("\(category.title) leaf")
+        ZStack {
+            if edge > 0 {
+                ForEach(0..<8, id: \.self) { i in
+                    let turn = Double(i) * .pi / 4
+                    Image(category.asset).renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(Theme.surface)
+                        .offset(x: cos(turn) * edge, y: sin(turn) * edge)
+                }
+            }
+            Image(category.asset).resizable().scaledToFit()
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("\(category.title) leaf")
     }
 }
 
@@ -166,7 +341,7 @@ struct LeafIcon: View {
 
 /// An isometric square island with one tree per person. Trees are buttons.
 struct IslandTile: View {
-    var trees: [(id: UUID, health: Health, name: String, kind: TreeKind)]
+    var trees: [(id: UUID, health: Health, name: String, kind: TreeKind, leaves: [LeafCategory])]
     var width: CGFloat = 170
     var selected: UUID?
     var onTap: ((UUID) -> Void)?
@@ -221,7 +396,7 @@ struct IslandTile: View {
                 let c = centre(i, j)
                 let h = treeWidth * 56 / 48
                 Button { onTap?(tree.id) } label: {
-                    TreeView(health: tree.health, kind: tree.kind, width: treeWidth)
+                    TreeView(health: tree.health, kind: tree.kind, width: treeWidth, leaves: tree.leaves)
                         .background(alignment: .bottom) {
                             if selected == tree.id {
                                 Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: treeWidth * 0.8, height: treeWidth * 0.3).offset(y: 2)

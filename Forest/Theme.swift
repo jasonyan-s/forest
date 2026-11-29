@@ -37,7 +37,7 @@ enum Theme {
     static let trunk        = Color(light: 0x6B4E3A, dark: 0x9A7A62)
 
     // MARK: Scale
-    static let gutter: CGFloat = 16
+    static let gutter: CGFloat = 20
     enum Space { static let s4: CGFloat = 4, s8: CGFloat = 8, s12: CGFloat = 12, s16: CGFloat = 16, s20: CGFloat = 20, s24: CGFloat = 24, s32: CGFloat = 32 }
     enum Radius { static let r8: CGFloat = 8, r12: CGFloat = 12, r16: CGFloat = 16, r24: CGFloat = 24 }
 }

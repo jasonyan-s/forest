@@ -94,9 +94,16 @@ UX laws
 
 ## Trees, legend and Undo (Jason, 2026-11-29)
 
-- **Four kinds of tree** (oak, pine, cypress, acacia), mixed by default and choosable in the Plant and Edit forms. The kind means nothing about the person. Bare and sapling trees look the same for every kind.
-- A leaf on the big tree must sit on that kind's crown: each kind has its own four leaf places in `PersonView.hero`.
+- **Eight kinds of tree** (oak, pine, cypress, acacia, palm, willow, baobab, cedar; four until later the same day), mixed by default and choosable in the Plant and Edit forms. The kind means nothing about the person. Bare and sapling trees look the same for every kind.
+- A leaf on the big tree must sit on that kind's crown: each kind has its own four leaf places in `LeafSpots` (`Components.swift`), shared by the person page and the map.
 - **The legend sits at the top**, under the search row on Forest and at the top of the island's panel.
 - **Undo, not "are you sure" alone.** Saves and deletes show a line with Undo for five seconds. Deleting a person, leaf or island still asks first.
-- A leading number lines up with what is around it: left on Water, where the title and chips are left; centred on the person card, where the timeline and buttons are centred.
+- A leading number looks the same everywhere: 24 pt semibold, centred, with its words under it (Water's count and the person card's "2 weeks"). It was left-aligned on Water at first; Jason asked for centred to match.
 
+## Side margins, leaves, search fade (Jason, 2026-11-29)
+
+- **Step for every screen: check the left and right margins.** Content sits 20 pt in from each edge of the screen (`Theme.gutter`, raised from 16), on every screen, so titles, fields, cards and buttons share one left edge and one right edge. A full-width white field or card is what makes a thin margin look cramped, so look at forms and lists first. Nothing but the map, a horizontally scrolling row of chips and the tab bar runs to the edge.
+- **A leaf on a tree has a white edge** all the way round, like a sticker (`LeafIcon(edge:)`). Most leaves are green and so is the crown.
+- **The Forest map's trees carry their leaves too**, one per kind of leaf, up to four, in the same places as on the person's page (`TreeView(leaves:)`). The small islands on Paths do not; a leaf there would be a speck.
+- **No fade over a control.** The header's fade into the map is switched off while searching, where it washed over the first row of leaf pills.
+- **A toggle button says what a tap does.** The leaf sheet's button reads "Bring up next chat", then "Remove from next chat" (it read "On your list for next chat", which Jason could not parse).

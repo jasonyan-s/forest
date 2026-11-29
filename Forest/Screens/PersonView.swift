@@ -160,36 +160,13 @@ struct PersonView: View {
     // MARK: Hero tree: one leaf per category hangs on the canopy, with its name beside the tree
 
     private func hero(_ person: Person, _ health: Health) -> some View {
-        let categories = person.leaves.sorted { $0.date > $1.date }.reduce(into: [LeafCategory]()) { if !$0.contains($1.category) { $0.append($1.category) } }
-        // Where each leaf hangs, measured from the middle of the tree, and where its label goes
-        // (x: where it starts, negative = left of the tree; y: its height).
-        // A full canopy carries leaves on the foliage; a withered tree has only branches, so they hang on the tips.
-        let onCanopy: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
-            (CGSize(width: -40, height: -52), -74, -52), (CGSize(width: 24, height: -68), 56, -68),
-            (CGSize(width: 50, height: -10), 86, -10), (CGSize(width: -46, height: 8), -84, 8),
-        ]
-        let onBranches: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
-            (CGSize(width: -22, height: -56), -46, -60), (CGSize(width: 44, height: -32), 68, -32),
-            (CGSize(width: -56, height: 12), -80, 12), (CGSize(width: 10, height: -54), 34, -74),
-        ]
-        // The other crowns are different shapes, so each has its own four places where a leaf sits on the foliage.
-        let onPine: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
-            (CGSize(width: -14, height: -58), -50, -62), (CGSize(width: 20, height: -24), 56, -26),
-            (CGSize(width: -28, height: 12), -68, 12), (CGSize(width: 30, height: 20), 68, 24),
-        ]
-        let onCypress: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
-            (CGSize(width: -10, height: -70), -48, -74), (CGSize(width: 12, height: -40), 52, -42),
-            (CGSize(width: -14, height: -8), -54, -8), (CGSize(width: 12, height: 22), 52, 24),
-        ]
-        let onAcacia: [(leaf: CGSize, labelX: CGFloat, labelY: CGFloat)] = [
-            (CGSize(width: -46, height: -34), -84, -40), (CGSize(width: 2, height: -60), 40, -74),
-            (CGSize(width: 46, height: -30), 86, -30), (CGSize(width: -12, height: -22), -64, -6),
-        ]
+        let categories = person.leafKinds
+        // Where each leaf hangs on this kind of tree, and where its label goes. The same places the Forest map uses.
         let kind = person.treeKind
-        let spots = health == .withering ? onBranches : kind == .pine ? onPine : kind == .cypress ? onCypress : kind == .acacia ? onAcacia : onCanopy
+        let spots = LeafSpots.on(kind, withering: health == .withering)
         return ZStack {
             Ellipse().fill(Theme.meadow).frame(width: 280, height: 40).offset(y: 96)
-            TreeView(health: health, kind: kind, width: 190, hero: true)
+            TreeView(health: health, kind: kind, width: LeafSpots.heroWidth, hero: true)
                 .id(health)
                 .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
                 .scaleEffect(shown ? 1 : 0.8, anchor: .bottom)
@@ -199,10 +176,9 @@ struct PersonView: View {
                     if let leaf = person.leaves.filter({ $0.category == category }).max(by: { $0.date < $1.date }) { openLeaf = LeafRef(id: leaf.id) }
                 } label: {
                     ZStack {
-                        LeafIcon(category: category, size: health == .withering ? 30 : 36)
+                        // A white edge all the way round, like a sticker, so a green leaf still reads against a green crown.
+                        LeafIcon(category: category, size: health == .withering ? 30 : 36, edge: 2)
                             .rotationEffect(.degrees(left ? -22 : 22))
-                            // A pale edge so a green leaf still reads against a green canopy.
-                            .shadow(color: Theme.surface, radius: 0.8).shadow(color: Theme.surface, radius: 0.8)
                             .shadow(color: Theme.ink.opacity(0.2), radius: 3, y: 2)
                             .offset(spot.leaf)
                         Text(category.title).style(.footnote)
@@ -472,7 +448,7 @@ struct LeafSheet: View {
                         .buttonStyle(PressStyle())
                     }
 
-                    BigButton(title: leaf.bringUp ? "On your list for next chat" : "Bring up next chat",
+                    BigButton(title: leaf.bringUp ? "Remove from next chat" : "Bring up next chat",
                               tint: leaf.bringUp ? Theme.secondary : Theme.pine) {
                         store.setBringUp(!leaf.bringUp, leaf: leaf.id, person: personID)
                     }

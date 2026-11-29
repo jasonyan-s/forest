@@ -211,12 +211,12 @@ struct PlantView: View {
     }
 }
 
-/// The four kinds of tree, each drawn healthy with its name. Same shape as the closeness picker above it.
+/// Every kind of tree, drawn healthy with its name, four to a row. Same look as the closeness picker above it.
 struct TreePicker: View {
     @Binding var selection: TreeKind
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 8) {
             ForEach(TreeKind.allCases) { kind in
                 let on = selection == kind
                 Button { Haptic.pick(); selection = kind } label: {
