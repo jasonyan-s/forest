@@ -93,7 +93,7 @@ struct WaterView: View {
                 // Already booked: nothing to pick, so the row opens the plan for that chat.
                 NavigationLink(value: Route.planAhead(person.id)) { label }
             } else {
-                Button { if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: { label }
+                Button { Haptic.pick(); if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: { label }
             }
         }
         .buttonStyle(.plain)

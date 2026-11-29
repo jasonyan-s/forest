@@ -5,6 +5,7 @@ import SwiftUI
 
 struct DebriefView: View {
     @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     var target: DebriefTarget
 
@@ -82,7 +83,7 @@ struct DebriefView: View {
             topRow("Later") { dismiss() }
             heading(person)
             Spacer()
-            Button { startRecording() } label: {
+            Button { Haptic.tap(); startRecording() } label: {
                 Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(Theme.onAccent)
                     .frame(width: 112, height: 112).background(Theme.record, in: Circle())
                     .lift(.floating)
@@ -276,8 +277,12 @@ struct DebriefView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BigButton(title: "Save & grow \(person.firstName)'s tree") {
+                let grewLeaf = !result.advice.trimmingCharacters(in: .whitespaces).isEmpty
                 store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: result, closeness: closeness, cadenceDays: cadence)
                 dismiss()
+                // Say what the save did, on the screen underneath, with the tree as it is now.
+                app.confirm(grewLeaf ? "\(person.firstName)'s tree grew a leaf" : "\(person.firstName)'s tree is watered",
+                            health: store.person(person.id).map { store.health(of: $0) } ?? .healthy)
             }
             .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
         }

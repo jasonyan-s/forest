@@ -294,7 +294,7 @@ struct IslandView: View {
                 }
                 .confirmationDialog(people.isEmpty ? "Delete \(island.name)?" : "Delete \(island.name) and its \(people.count) \(people.count == 1 ? "tree" : "trees")?",
                                     isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete island", role: .destructive) { dismiss(); store.deleteIsland(islandID) }
+                    Button("Delete island", role: .destructive) { Haptic.warn(); dismiss(); store.deleteIsland(islandID) }
                     Button("Keep island", role: .cancel) {}
                 } message: {
                     if !people.isEmpty { Text("Their leaves and chats are deleted too.") }

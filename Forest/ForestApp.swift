@@ -50,6 +50,14 @@ final class AppState {
     var plantOn: UUID?
     /// Set before `planting` to start the form with a name already in it (a search that found no one).
     var plantName: String?
+    /// The confirmation showing at the bottom of the screen, if any.
+    var toast: Toast?
+
+    /// Confirms a save with a line of text, a tree and a tap you can feel.
+    func confirm(_ text: String, health: Health) {
+        Haptic.done()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { toast = Toast(text: text, health: health) }
+    }
 }
 
 struct RootView: View {
@@ -85,6 +93,21 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             // Five labels share the width of the phone, so the bar stops growing a little earlier than the rest.
             if app.barHiders == 0 { TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge) }
+        }
+        // A save says so: a line at the bottom for a couple of seconds, clear of the tab bar and of a page's own buttons.
+        .overlay(alignment: .bottom) {
+            if let toast = app.toast {
+                ToastView(toast: toast).id(toast.id)
+                    .padding(.bottom, TabBar.reserved + 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .task(id: app.toast?.id) {
+            guard app.toast != nil else { return }
+            try? await Task.sleep(for: .milliseconds(2800))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.25)) { app.toast = nil }
         }
         .ignoresSafeArea(.keyboard)
         .fullScreenCover(item: $app.debrief) { DebriefView(target: $0) }

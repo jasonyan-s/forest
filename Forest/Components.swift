@@ -239,10 +239,21 @@ struct BigButton: View {
 
 /// Buttons give a little under the finger.
 struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    func makeBody(configuration: Configuration) -> some View { Pressed(label: configuration.label, down: configuration.isPressed) }
+
+    /// Down, the button squashes a little flatter than it narrows; released, it springs back past its size and settles.
+    /// With Reduce Motion on it only dims.
+    private struct Pressed: View {
+        var label: Configuration.Label
+        var down: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            label
+                .scaleEffect(x: down && !reduceMotion ? 0.985 : 1, y: down && !reduceMotion ? 0.93 : 1)
+                .opacity(down && reduceMotion ? 0.7 : 1)
+                .animation(down ? .snappy(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.5), value: down)
+        }
     }
 }
 

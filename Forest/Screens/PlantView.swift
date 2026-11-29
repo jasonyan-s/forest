@@ -164,14 +164,15 @@ struct PlantView: View {
 
     private func saveEdits() {
         guard var person = editing, let islandID else { return }
-        person.name = name.trimmingCharacters(in: .whitespaces)
-        person.role = role.trimmingCharacters(in: .whitespaces)
+        person.name = name.tidied
+        person.role = role.tidied
         person.met = met
-        person.introducedBy = introducedBy.trimmingCharacters(in: .whitespaces)
+        person.introducedBy = introducedBy.tidied
         person.islandID = islandID
         person.closeness = closeness
         person.cadenceDays = cadence
         store.update(person)
+        Haptic.done()
         dismiss()
     }
 
@@ -180,9 +181,9 @@ struct PlantView: View {
         if recorder.isRecording { toggleMic() }
         planting = true
         // A new tree starts on its island's rhythm: every two weeks for friends, monthly for school and work.
-        let person = Person(name: name.trimmingCharacters(in: .whitespaces), role: role.trimmingCharacters(in: .whitespaces), islandID: islandID, closeness: closeness,
+        let person = Person(name: name.tidied, role: role.tidied, islandID: islandID, closeness: closeness,
                             cadenceDays: store.island(islandID)?.kind.rhythmDays ?? 28, met: met,
-                            introducedBy: introducedBy.trimmingCharacters(in: .whitespaces))
+                            introducedBy: introducedBy.tidied)
         let note = firstLeaf.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             var leaf: Leaf?
@@ -193,6 +194,7 @@ struct PlantView: View {
             }
             store.plant(person, firstLeaf: leaf)
             dismiss()
+            app.confirm("\(person.firstName)'s tree is planted", health: store.health(of: person))
         }
     }
 }

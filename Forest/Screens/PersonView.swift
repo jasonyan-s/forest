@@ -36,7 +36,7 @@ struct PersonView: View {
                         }
                     }
                     .confirmationDialog("Delete \(person.firstName)'s tree?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete \(person.firstName)", role: .destructive) { dismiss(); store.deletePerson(personID) }
+                        Button("Delete \(person.firstName)", role: .destructive) { Haptic.warn(); dismiss(); store.deletePerson(personID) }
                         Button("Keep \(person.firstName)", role: .cancel) {}
                     } message: {
                         Text("Their leaves and every chat with them are deleted too.")
@@ -369,7 +369,7 @@ struct LeafSheet: View {
                         }
                     }
                     .confirmationDialog("Delete this leaf?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete leaf", role: .destructive) { dismiss(); store.deleteLeaf(leafID, person: personID) }
+                        Button("Delete leaf", role: .destructive) { Haptic.warn(); dismiss(); store.deleteLeaf(leafID, person: personID) }
                         Button("Keep leaf", role: .cancel) {}
                     } message: {
                         if !leaf.todos.isEmpty { Text("Its to-dos are deleted too.") }
@@ -382,7 +382,7 @@ struct LeafSheet: View {
                     if !leaf.todos.isEmpty {
                         SectionTitle("What you did with it")
                         ForEach(leaf.todos) { todo in
-                            Button { store.toggleTodo(todo.id, leaf: leaf.id, person: personID) } label: {
+                            Button { Haptic.pick(); store.toggleTodo(todo.id, leaf: leaf.id, person: personID) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: todo.done ? "checkmark.circle.fill" : "circle")
                                         .font(.system(size: 22)).foregroundStyle(todo.done ? Theme.pine : Theme.secondary)
@@ -567,7 +567,7 @@ struct TodoSheet: View {
                         } }
                     }
                     ForEach(rows, id: \.todo.id) { row in
-                        Button { store.toggleTodo(row.todo.id, leaf: row.leaf.id, person: personID) } label: {
+                        Button { Haptic.pick(); store.toggleTodo(row.todo.id, leaf: row.leaf.id, person: personID) } label: {
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: row.todo.done ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 22)).foregroundStyle(row.todo.done ? Theme.pine : Theme.secondary)

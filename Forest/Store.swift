@@ -224,7 +224,7 @@ final class ForestStore {
     }
 
     func addIsland(named name: String, kind: IslandKind = .school) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let trimmed = name.tidied
         guard !trimmed.isEmpty else { return }
         islands.append(Island(name: trimmed, kind: kind))
         save()
@@ -264,7 +264,7 @@ final class ForestStore {
     }
 
     func renameIsland(_ id: UUID, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let trimmed = name.tidied
         guard !trimmed.isEmpty, let i = islands.firstIndex(where: { $0.id == id }) else { return }
         islands[i].name = trimmed
         save()

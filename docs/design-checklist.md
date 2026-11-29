@@ -64,3 +64,31 @@ Arrows on every button, little dots between words, overused eyebrows, cream back
 - A form that edits a copy must not hand its fields a force-unwrapped binding to that copy: clearing the copy on save crashed the leaf editor (found by tapping, 2026-11-27). Use a binding that falls back to a spare value.
 - A control smaller than 44 pt gets `.tapArea(...)` on its label, which widens the touch area without changing the look.
 
+## 20 principles of UX and animation (Jason, 2026-11-29)
+
+A fourth list, from a screenshot of a short video ("20 Principles of UX & Animation"). The first twelve are the animation principles, the rest are UX laws. Motion here is for feedback and for showing what changed, never decoration, and all of it stops or reduces to a fade with Reduce Motion on.
+
+Animation
+1. **Squash and stretch.** A pressed button squashes flatter than it narrows and springs back (`PressStyle`). The tree in the save confirmation lands squashed and springs up (`ToastView`).
+2. **Anticipation.** That tree's squash is the wind-up before it stands. Nothing else winds up; controls respond at once.
+3. **Staging.** One thing has the focus: Paths dims everything but the tapped branch, a sheet dims the page under it.
+4. **Pose to pose.** A tree moves between its four states (sapling, healthy, thirsty, withering) with a spring, not a cut.
+5. **Follow through.** Springs overshoot and settle: trees growing in, buttons releasing, the confirmation tree.
+6. **Slow in and slow out.** Every move is a spring or an ease, never linear.
+7. **Arcs.** Not used. Nothing in the app travels across the screen.
+8. **Secondary action.** Islands bob slowly over their shadows, out of step with each other.
+9. **Snappy timing.** Responses to a tap take 0.1 to 0.45 s.
+10. **Exaggerated feedback.** A save says so: a line at the bottom ("Daniel's tree grew a leaf") with the tree and a success haptic. Ticks and picks give a selection haptic, deletes a warning one (`Haptic`).
+11. **Solid drawing in 3D.** Islands are isometric slabs with a lit and a shaded edge and a ground shadow.
+12. **Overall appeal.** The trees and leaves are the appeal; the chrome stays plain.
+
+UX laws
+13. **Fitts's law.** The most used actions are big and near the thumb: the raised Water tab, full-width buttons at the bottom.
+14. **Bigger hit areas.** Anything under 44 pt is widened with `tapArea` without changing its look.
+15. **Hick's law.** Few choices at a time: five tabs, three island kinds, three or four rhythms, one main button per screen.
+16. **Miller's law.** Lists are chunked: Chats in three sections, people grouped by island, a person's facts as three counts.
+17. **Doherty threshold (respond within 0.4 s).** Taps respond at once; the one slow step, the on-device model sorting a debrief, shows a spinner and a way back. A forest of ten islands takes over a second to lay out at launch in a Debug build; Release is about ten times faster.
+18. **Postel's law (be forgiving with input).** Search ignores case and stray spaces; names and island names are tidied (`String.tidied`); a tree needs only a name; an introducer can be picked from a suggestion or typed freely.
+19. **Jakob's law.** Standard iOS parts where one exists: tab bar, back button, sheets, menus, confirmation dialogs.
+20. **Frequency of use.** What you do most is closest: Water in the middle of the tab bar, Debrief at the bottom of a person's page. Edit and delete, which are rare, sit behind the three dots.
+

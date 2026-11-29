@@ -67,7 +67,7 @@ struct PlanAheadView: View {
                     if !owed.isEmpty {
                         SectionTitle("Follow up")
                         ForEach(owed, id: \.1.id) { leaf, todo in
-                            Button { store.toggleTodo(todo.id, leaf: leaf.id, person: personID) } label: {
+                            Button { Haptic.pick(); store.toggleTodo(todo.id, leaf: leaf.id, person: personID) } label: {
                                 HStack(alignment: .top, spacing: 12) {
                                     Image(systemName: "circle").font(.system(size: 22)).foregroundStyle(Theme.secondary)
                                     VStack(alignment: .leading, spacing: 2) {
