@@ -130,4 +130,4 @@ Every list draws a person with the same `PersonRow` (tree, name, one line of det
 - **Calendar:** chats booked from Water are also written to the phone's calendar with EventKit (add-only access). That is Apple Calendar, and Google Calendar when that account is added to the phone. Forest cannot remove an event later.
 - **Contact details:** a person can have a phone number and an email; the message button on their page offers Message, Call and Email.
 - **Water this week** can take anyone by hand (the + button), whatever state their tree is in.
-- **Tab bar:** Forest, Chats, Water, Plant, as a floating bar of Liquid Glass.
+- **Tab bar:** Forest, Chats, Water, Plant: four equal tabs in one capsule of Liquid Glass.

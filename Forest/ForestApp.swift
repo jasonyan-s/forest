@@ -210,81 +210,58 @@ private struct HidesTabBar: ViewModifier {
 // MARK: Tab bar
 
 struct TabBar: View {
-    /// Height the bar takes above the home indicator, including the clear strip for the raised Water button.
-    static let reserved: CGFloat = 100
+    /// Height the bar takes above the home indicator, with the gap over it.
+    static let reserved: CGFloat = 78
 
     @Environment(ForestStore.self) private var store
     @Environment(AppState.self) private var app
+    @Namespace private var highlight
 
     var body: some View {
-        // Water stays in the exact middle: two tabs share the space to its left, one has the space to its right.
-        HStack(alignment: .bottom, spacing: 0) {
-            HStack(alignment: .bottom, spacing: 0) {
-                item(.forest, "Forest", "icon-forest")
-                item(.chats, "Chats", nil, system: "bubble.left")
-            }
-            .frame(maxWidth: .infinity)
-            water.frame(width: 96)
-            item(.plant, "Plant", "icon-sprout")
+        // One capsule of the system's Liquid Glass with four equal tabs, the way the system's own tab bar is built.
+        // No tab is bigger or a different colour: the one you are on is marked by a tint that slides to it.
+        HStack(spacing: 0) {
+            item(.forest, "Forest", asset: "icon-forest")
+            item(.chats, "Chats", system: "bubble.left")
+            item(.water, "Water", asset: "icon-watering-can", badge: store.needWater.count)
+            item(.plant, "Plant", asset: "icon-sprout")
         }
-        .padding(.top, 8).padding(.bottom, 8)
-        .padding(.horizontal, 10)
-        .animation(.snappy(duration: 0.2), value: app.tab)
-        // The bar floats: a capsule of the system's Liquid Glass, inset from the screen's edges, with the page showing through.
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .padding(.horizontal, 16)
+        .padding(5)
+        .glassEffect(.regular, in: Capsule())
+        .padding(.horizontal, 24)
         .frame(height: TabBar.reserved, alignment: .bottom)
     }
 
-    private func item(_ tab: Tab, _ title: String, _ asset: String?, system: String? = nil) -> some View {
+    private func item(_ tab: Tab, _ title: String, asset: String? = nil, system: String? = nil, badge: Int = 0) -> some View {
         let active = app.tab == tab
         return Button {
-            if tab == .plant { app.planting = true } else { app.tab = tab }
+            Haptic.pick()
+            if tab == .plant { app.planting = true } else { withAnimation(.snappy(duration: 0.25)) { app.tab = tab } }
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 Group {
                     if let asset { Image(asset).renderingMode(.template) } else if let system { Image(systemName: system).font(.system(size: 19, weight: .medium)) }
                 }
-                .foregroundStyle(active ? Theme.pine : Theme.ink)
-                .frame(width: 56, height: 30)
-                .background(active ? Theme.pineTint : .clear, in: Capsule())
-                Text(title).font(TextStyle.caption.font.weight(active ? .semibold : .medium))
-                    .foregroundStyle(active ? Theme.pine : Theme.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-
-    private var water: some View {
-        let active = app.tab == .water
-        let count = store.needWater.count
-        return Button { app.tab = .water } label: {
-            VStack(spacing: 4) {
-                ZStack {
-                    if active { Circle().fill(Theme.waterTint).frame(width: 68, height: 68) }
-                    Circle().fill(Theme.water).frame(width: 56, height: 56)
-                        .lift(.floating)
-                    Image("icon-watering-can").renderingMode(.template).foregroundStyle(Theme.onAccent)
-                }
-                .frame(width: 68, height: 44, alignment: .bottom)
+                .frame(width: 32, height: 26)
+                // How many trees are waiting, on the Water tab only.
                 .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text("\(count)").font(TextStyle.caption.font.weight(.semibold)).foregroundStyle(Theme.onThirsty)
-                            .frame(minWidth: 20, minHeight: 20).background(Theme.thirsty, in: Circle())
-                            .offset(x: -2, y: -22)
+                    if badge > 0 {
+                        Text("\(badge)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.onThirsty)
+                            .padding(.horizontal, 4).frame(minWidth: 17, minHeight: 17).background(Theme.thirsty, in: Capsule())
+                            .offset(x: 9, y: -5)
                     }
                 }
-                Text("Water").font(TextStyle.caption.font.weight(active ? .semibold : .medium))
-                    .foregroundStyle(active ? Theme.water : Theme.secondary)
+                Text(title).font(TextStyle.caption.font.weight(active ? .semibold : .medium))
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .foregroundStyle(active ? Theme.pine : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background {
+                if active { Capsule().fill(Theme.pine.opacity(0.14)).matchedGeometryEffect(id: "tab", in: highlight) }
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Water, \(count) \(count == 1 ? "needs" : "need") water")
+        .accessibilityLabel(badge > 0 ? "\(title), \(badge) \(badge == 1 ? "needs" : "need") water" : title)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

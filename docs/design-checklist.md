@@ -135,5 +135,5 @@ UX laws
 - **A value never stands alone without its sentence.** "Design club mixer" became "Met at Design club mixer".
 - **A pinch must never open what is under the fingers.** Drag and pinch on the map are one high-priority gesture.
 - **Every pushed page goes back with a swipe from the left edge.**
-- **The tab bar is a floating bar of Liquid Glass**; Water stays in the exact middle.
+- **The tab bar is one capsule of Liquid Glass with four equal tabs** (Forest, Chats, Water, Plant). No tab is raised, bigger or a different colour; the one you are on has a tint that slides to it, and Water carries a small count. (A first version kept a raised blue Water button off-centre; Jason: "remove the blue water as main".)
 - See also `ios-native-design.md` for the iOS Native Design guide and where Forest does and does not meet it.
