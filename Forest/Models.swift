@@ -206,11 +206,18 @@ struct Island: Identifiable, Codable, Hashable {
 
 /// What the AI (or the rules fallback) pulls out of a debrief.
 struct DebriefResult {
-    var advice: String
-    var category: LeafCategory
-    var topic: String
+    /// One per separate thing the other person said. A chat about a promotion and a half marathon is two leaves, not one.
+    var leaves: [DraftLeaf]
     var nextSteps: [Todo]
     var topics: [String]
+}
+
+/// A leaf the debrief found, shown for checking before it is saved.
+struct DraftLeaf: Identifiable {
+    var id = UUID()
+    var text: String
+    var category: LeafCategory
+    var topic: String
 }
 
 /// One suggested thing to bring up next time.

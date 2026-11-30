@@ -38,16 +38,23 @@ enum Rules {
         var seen = Set<String>()
         let steps = all.filter { matches($0, stepPattern) && seen.insert($0.lowercased()).inserted }
         let rest = all.filter { !steps.contains($0) }
-        let picked = rest.first { matches($0, advicePattern) } ?? rest.first ?? all.first ?? ""
-        let advice = picked.prefix(1).uppercased() + picked.dropFirst()
+        // Every sentence that is not a to-do is kept. Sentences on the same subject share a leaf; each other subject gets its own.
+        var leaves: [DraftLeaf] = []
+        for sentence in rest.isEmpty ? Array(all.prefix(1)) : rest {
+            let subject = subjects.first { matches(sentence, $0.pattern) }
+            let topic = subject?.topic ?? "Catch-up"
+            let text = sentence.prefix(1).uppercased() + sentence.dropFirst()
+            if let i = leaves.firstIndex(where: { $0.topic == topic }) { leaves[i].text += " " + text }
+            else if leaves.count < 5 { leaves.append(DraftLeaf(text: text, category: subject?.category ?? .life, topic: topic)) }
+            else { leaves[4].text += " " + text }
+        }
+        // Advice first, when a sentence reads like advice.
+        if let i = leaves.firstIndex(where: { matches($0.text, advicePattern) }), i > 0 { leaves.insert(leaves.remove(at: i), at: 0) }
 
         let found = subjects.filter { matches(transcript, $0.pattern) }
-        let main = subjects.first { matches(advice, $0.pattern) } ?? found.first
         return DebriefResult(
-            advice: advice,
-            category: main?.category ?? .life,
-            topic: main?.topic ?? "Catch-up",
-            nextSteps: steps.prefix(4).map { Todo(text: $0) },
+            leaves: leaves,
+            nextSteps: steps.prefix(4).map { Todo(text: ForestAI.intention(in: $0) ?? $0) },
             topics: found.isEmpty ? ["Catch-up"] : found.prefix(5).map(\.topic))
     }
 

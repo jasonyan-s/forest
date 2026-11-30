@@ -195,9 +195,10 @@ final class ForestStore {
 
     func saveDebrief(for personID: UUID, chatID: UUID?, transcript: String, result: DebriefResult, closeness: Closeness, cadenceDays: Int) {
         guard let p = people.firstIndex(where: { $0.id == personID }) else { return }
-        let hasLeaf = !result.advice.trimmingCharacters(in: .whitespaces).isEmpty
-        if hasLeaf {
-            people[p].leaves.append(Leaf(category: result.category, topic: result.topic, text: result.advice, date: today, todos: result.nextSteps))
+        let kept = result.leaves.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        for (i, leaf) in kept.enumerated() {
+            // The next steps belong to the chat as a whole, so they sit on its first leaf.
+            people[p].leaves.append(Leaf(category: leaf.category, topic: leaf.topic, text: leaf.text, date: today, todos: i == 0 ? result.nextSteps : []))
         }
         people[p].closeness = closeness
         people[p].cadenceDays = cadenceDays
@@ -206,9 +207,9 @@ final class ForestStore {
             // A chat debriefed while the test date is moved forward counts as held on that date.
             if dayShift != 0 { chats[c].date = today }
             chats[c].transcript = transcript
-            chats[c].leafCount = hasLeaf ? 1 : 0
+            chats[c].leafCount = kept.count
         } else {
-            chats.append(Chat(personID: personID, date: today, kind: "Chat", debriefed: true, transcript: transcript, leafCount: hasLeaf ? 1 : 0))
+            chats.append(Chat(personID: personID, date: today, kind: "Chat", debriefed: true, transcript: transcript, leafCount: kept.count))
         }
         save()
     }

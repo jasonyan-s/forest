@@ -200,7 +200,10 @@ struct PlantView: View {
             var leaf: Leaf?
             if !note.isEmpty {
                 let sorted = await ForestAI.sortDebrief(note, about: person)
-                leaf = Leaf(category: sorted.category, topic: sorted.topic, text: sorted.advice.isEmpty ? note : sorted.advice,
+                // The first leaf is one leaf. If the note covers several subjects it is kept whole, filed under the first one.
+                let first = sorted.leaves.first
+                leaf = Leaf(category: first?.category ?? .life, topic: first?.topic ?? "Catch-up",
+                            text: sorted.leaves.count == 1 ? first?.text ?? note : note,
                             date: store.today, todos: sorted.nextSteps)
             }
             let before = store.moment()

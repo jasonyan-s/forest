@@ -107,3 +107,9 @@ UX laws
 - **The Forest map's trees carry their leaves too**, one per kind of leaf, up to four, in the same places as on the person's page (`TreeView(leaves:)`). The small islands on Paths do not; a leaf there would be a speck.
 - **No fade over a control.** The header's fade into the map is switched off while searching, where it washed over the first row of leaf pills.
 - **A toggle button says what a tap does.** The leaf sheet's button reads "Bring up next chat", then "Remove from next chat" (it read "On your list for next chat", which Jason could not parse).
+
+## A debrief keeps everything said (2026-11-29)
+
+- **One leaf per thing they told you.** The model is asked for every separate subject, not the single most useful one; the review screen shows one card per leaf, each with an x. Nothing the student said is dropped without them seeing it go.
+- **What you will do is a next step, not a leaf.** "I should send him the article" becomes the step "Send him the article".
+- The rules fallback follows the same two rules, so a phone without Apple Intelligence behaves the same way.

@@ -13,7 +13,7 @@ struct DebriefView: View {
     @State private var phase: Phase = .ready
     @State private var recorder = SpeechRecorder()
     @State private var transcript = ""
-    @State private var result = DebriefResult(advice: "", category: .life, topic: "", nextSteps: [], topics: [])
+    @State private var result = DebriefResult(leaves: [], nextSteps: [], topics: [])
     @State private var closeness: Closeness = .knowABit
     @State private var cadence = 28
     @FocusState private var typing: Bool
@@ -217,32 +217,43 @@ struct DebriefView: View {
                 topRow("Start over") { transcript = ""; phase = .ready }
                 Text(chat.map { "\($0.kind) with \(person.firstName)" } ?? "Chat with \(person.firstName)").style(.largeTitle)
 
-                SectionTitle("Advice")
-                VStack(alignment: .leading, spacing: 10) {
-                    Menu {
-                        Picker("Category", selection: $result.category) {
-                            ForEach(LeafCategory.allCases) { Text($0.title).tag($0) }
+                // One card per thing they said. Each becomes its own leaf; the x drops one you don't want kept.
+                if !result.leaves.isEmpty { SectionTitle(result.leaves.count == 1 ? "New leaf" : "\(result.leaves.count) new leaves") }
+                ForEach($result.leaves) { $leaf in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Menu {
+                                Picker("Category", selection: $leaf.category) {
+                                    ForEach(LeafCategory.allCases) { Text($0.title).tag($0) }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    LeafIcon(category: leaf.category, size: 18)
+                                    Text("\(leaf.category.title) leaf").style(.footnote, Theme.secondary)
+                                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.secondary)
+                                }
+                                .frame(minHeight: 32).tapArea(vertical: 6)
+                            }
+                            Spacer()
+                            Button { withAnimation(.snappy) { result.leaves.removeAll { $0.id == leaf.id } } } label: {
+                                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
+                                    .frame(width: 32, height: 32).tapArea(horizontal: 6, vertical: 6)
+                            }
+                            .accessibilityLabel("Remove this leaf")
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            LeafIcon(category: result.category, size: 18)
-                            Text("\(result.category.title) leaf").style(.footnote, Theme.secondary)
-                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Topic").style(.footnote, Theme.secondary)
+                            TextField("", text: $leaf.topic).font(TextStyle.headline.font).foregroundStyle(Theme.ink)
+                                .accessibilityLabel("Topic")
                         }
-                        .frame(minHeight: 32).tapArea(vertical: 6)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("What they said").style(.footnote, Theme.secondary)
+                            TextField("", text: $leaf.text, axis: .vertical).font(TextStyle.quote.font).foregroundStyle(Theme.ink)
+                                .accessibilityLabel("What they said")
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Topic").style(.footnote, Theme.secondary)
-                        TextField("", text: $result.topic).font(TextStyle.headline.font).foregroundStyle(Theme.ink)
-                            .accessibilityLabel("Topic")
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("What they said").style(.footnote, Theme.secondary)
-                        TextField("", text: $result.advice, axis: .vertical).font(TextStyle.quote.font).foregroundStyle(Theme.ink)
-                            .accessibilityLabel("What they said")
-                    }
+                    .padding(16).card()
                 }
-                .padding(16).card()
 
                 if !result.nextSteps.isEmpty {
                     SectionTitle("Next steps")
@@ -277,12 +288,12 @@ struct DebriefView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BigButton(title: "Save & grow \(person.firstName)'s tree") {
-                let grewLeaf = !result.advice.trimmingCharacters(in: .whitespaces).isEmpty
+                let grown = result.leaves.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }.count
                 let before = store.moment()
                 store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: result, closeness: closeness, cadenceDays: cadence)
                 dismiss()
                 // Say what the save did, on the screen underneath, with the tree as it is now.
-                app.confirm(grewLeaf ? "\(person.firstName)'s tree grew a leaf" : "\(person.firstName)'s tree is watered",
+                app.confirm(grown == 0 ? "\(person.firstName)'s tree is watered" : grown == 1 ? "\(person.firstName)'s tree grew a leaf" : "\(person.firstName)'s tree grew \(grown) leaves",
                             health: store.person(person.id).map { store.health(of: $0) } ?? .healthy, kind: person.treeKind) { [store] in store.restore(before) }
             }
             .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)

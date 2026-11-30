@@ -41,14 +41,20 @@ struct FMStep {
 }
 
 @Generable
-struct FMDebrief {
-    @Guide(description: "The most useful advice or news the other person gave, in one or two short sentences. Use only what the transcript says.")
-    var advice: String
-    @Guide(description: "A two or three word name for that advice, e.g. 'Tech interviews'")
+struct FMLeaf {
+    @Guide(description: "One thing the other person said: one piece of news about them, or one piece of advice they gave. One or two short sentences. Use only what the transcript says.")
+    var text: String
+    @Guide(description: "A two or three word name for the specific subject, e.g. 'Promotion', 'Tech interviews' or 'Half marathon'. Never just the category name.")
     var topic: String
-    @Guide(description: "The category the advice belongs to")
+    @Guide(description: "The category it belongs to. career: jobs, promotions, interviews, recruiting. college: classes, exams, professors. travel: trips, flights, moving to a new city. health: sport, running, races, the gym, sleep, illness. food: restaurants, cooking, coffee. money: pay, rent, budgets. books: reading. tech: code, tools, projects. relationships: family, partners, friends. wellbeing: stress, mood, rest. admin: visas, forms, paperwork. languages: learning a language. life: anything else.")
     var category: FMCategory
-    @Guide(description: "Things the student said they will do next. Empty if they named none.", .maximumCount(4))
+}
+
+@Generable
+struct FMDebrief {
+    @Guide(description: "Every separate thing the other person said, one entry per subject: each piece of news about them and each piece of advice. Never merge two subjects into one entry and never leave one out. Things the student will do are not entries here; they go in nextSteps.", .maximumCount(5))
+    var leaves: [FMLeaf]
+    @Guide(description: "Things the student said they themselves will do next, such as sentences starting 'I should', 'I will' or 'I need to'. Empty if they named none.", .maximumCount(4))
     var nextSteps: [FMStep]
     @Guide(description: "Other subjects that came up, two or three words each", .maximumCount(5))
     var topics: [String]
@@ -92,6 +98,7 @@ enum ForestAI {
     private static let debriefInstructions = """
     You sort a student's spoken debrief after a conversation with someone in their network. \
     Keep the student's own facts: names, dates, companies and numbers exactly as said. \
+    Each separate subject the other person talked about becomes its own entry, and nothing they said is dropped. \
     Never add anything that is not in the transcript. Write plainly, no em dashes.
     """
 
@@ -147,13 +154,25 @@ enum ForestAI {
                 let session = LanguageModelSession(instructions: debriefInstructions)
                 let prompt = "The other person's first name is \(person.firstName).\n\nTranscript:\n\(transcript)"
                 let r = try await session.respond(to: prompt, generating: FMDebrief.self).content
-                let advice = r.advice.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !advice.isEmpty {
+                var leaves = r.leaves.map { DraftLeaf(text: $0.text.clean, category: $0.category.category, topic: $0.topic.clean) }
+                    .filter { !$0.text.isEmpty }
+                // A step reads as the task ("Send him the article"), not as the sentence it came from ("I should send him…").
+                var steps = r.nextSteps.map { Todo(text: intention(in: $0.text.clean) ?? $0.text.clean, due: $0.due.clean) }.filter { !$0.text.isEmpty }
+                // The model sometimes files what the student will do ("I should send him…") as a leaf.
+                // That is a to-do, not something the other person said, so it moves to the next steps.
+                // (The last leaf stays even if it is one: next steps are saved on a leaf, so a debrief needs at least one.)
+                for leaf in leaves {
+                    guard leaves.count > 1, let task = intention(in: leaf.text) else { continue }
+                    leaves.removeAll { $0.id == leaf.id }
+                    let key = task.lowercased()
+                    if !steps.contains(where: { $0.text.lowercased().contains(key) || key.contains($0.text.lowercased()) }) {
+                        steps.append(Todo(text: task))
+                    }
+                }
+                if !leaves.isEmpty {
                     lastSource = "Apple Intelligence (on device)"
-                    let steps = r.nextSteps.map { Todo(text: $0.text.clean, due: $0.due.clean) }.filter { !$0.text.isEmpty }
-                    let topics = ([r.topic] + r.topics).map(\.clean).filter { !$0.isEmpty }
-                    return DebriefResult(advice: advice.clean, category: r.category.category, topic: r.topic.clean,
-                                         nextSteps: steps, topics: Array(NSOrderedSet(array: topics)) as? [String] ?? topics)
+                    let topics = (leaves.map(\.topic) + r.topics).map(\.clean).filter { !$0.isEmpty }
+                    return DebriefResult(leaves: leaves, nextSteps: steps, topics: Array(NSOrderedSet(array: topics)) as? [String] ?? topics)
                 }
             } catch {
                 usedRules(because: "on-device model failed: \(error)")
@@ -165,6 +184,16 @@ enum ForestAI {
         }
         usedRules(because: "on-device answer was empty")
         return Rules.debrief(transcript, about: person)
+    }
+
+    /// If a sentence is the student saying what they will do, the task itself ("Send him the article"); otherwise nil.
+    static func intention(in text: String) -> String? {
+        let pattern = #"^\s*(?:I'll|I’ll|I\s+(?:should|will|need to|have to|must|owe|promised to|want to|am going to)|Remind me to)\s+"#
+        guard let lead = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        var task = String(text[lead.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        while let last = task.last, ".!".contains(last) { task.removeLast() }
+        guard !task.isEmpty else { return nil }
+        return task.prefix(1).uppercased() + task.dropFirst()
     }
 
     static func planAhead(for person: Person) async -> [PrepTopic] {
