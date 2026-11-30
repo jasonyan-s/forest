@@ -137,3 +137,6 @@ UX laws
 - **Every pushed page goes back with a swipe from the left edge.**
 - **The tab bar is one capsule of Liquid Glass with four equal tabs** (Forest, Chats, Water, Plant). No tab is raised, bigger or a different colour; the one you are on has a tint that slides to it, and Water carries a small count. (A first version kept a raised blue Water button off-centre; Jason: "remove the blue water as main".)
 - See also `ios-native-design.md` for the iOS Native Design guide and where Forest does and does not meet it.
+- **Islands can be rearranged:** hold one to lift it, drag, let go. A plain drag never moves an island; it pans the map when zoomed in.
+- **Recording shows three moving bars** on the red button, the usual sign for sound being taken in.
+- **Any "pick a person" list has search**, and a way to plant someone who is not in it.

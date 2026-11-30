@@ -6,6 +6,7 @@ struct ChatsView: View {
     @Environment(ForestStore.self) private var store
     @Environment(AppState.self) private var app
     @State private var pickingPerson = false
+    @State private var pickerQuery = ""
 
     var body: some View {
         NavigationStack {
@@ -105,28 +106,46 @@ struct ChatsView: View {
         .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
-    /// "+" logs a chat that just happened: pick who it was with, then debrief.
+    /// "+" logs a chat that just happened: find who it was with, then debrief. Someone not in the forest yet can be planted from here.
     private var personPicker: some View {
-        NavigationStack {
+        let typed = pickerQuery.trimmingCharacters(in: .whitespaces)
+        let found = store.people.sorted { $0.name < $1.name }
+            .filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) || $0.role.localizedCaseInsensitiveContains(typed) }
+        return NavigationStack {
             ScrollView {
-                RowGroup(items: store.people.sorted { $0.name < $1.name }) { person in
-                    Button {
-                        // If a chat with them is already waiting for its debrief, this is that chat, not a second one.
-                        let waiting = store.chatsToDebrief.first { $0.personID == person.id }
-                        pickingPerson = false
-                        Task { try? await Task.sleep(for: .milliseconds(350)); app.debrief = DebriefTarget(personID: person.id, chatID: waiting?.id) }
-                    } label: {
-                        PersonRow(person: person, health: store.health(of: person), detail: person.role,
-                                  value: store.quietValue(person), state: store.health(of: person).title)
+                VStack(alignment: .leading, spacing: 12) {
+                    if !found.isEmpty {
+                        RowGroup(items: found) { person in
+                            Button {
+                                // If a chat with them is already waiting for its debrief, this is that chat, not a second one.
+                                let waiting = store.chatsToDebrief.first { $0.personID == person.id }
+                                pickingPerson = false
+                                Task { try? await Task.sleep(for: .milliseconds(350)); app.debrief = DebriefTarget(personID: person.id, chatID: waiting?.id) }
+                            } label: {
+                                PersonRow(person: person, health: store.health(of: person), detail: person.role,
+                                          value: store.quietValue(person), state: store.health(of: person).title)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else {
+                        Text("No one called “\(typed)” in your forest").style(.subhead, Theme.secondary)
                     }
-                    .buttonStyle(.plain)
+                    // Talked to someone new: plant their tree, with the name you searched for already filled in.
+                    BigButton(title: typed.isEmpty ? "Plant a new tree" : "Plant “\(typed)” as a new tree") {
+                        app.plantName = typed.isEmpty ? nil : typed
+                        pickingPerson = false
+                        Task { try? await Task.sleep(for: .milliseconds(350)); app.planting = true }
+                    }
                 }
                 .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
             }
             .background(Theme.paper)
+            .searchable(text: $pickerQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
+            .autocorrectionDisabled()
             .navigationTitle("Who did you talk to?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { pickingPerson = false } } }
+            .onAppear { pickerQuery = "" }
         }
     }
 }

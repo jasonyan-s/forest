@@ -247,6 +247,14 @@ final class ForestStore {
         save()
     }
 
+    /// Keeps an island where you dropped it on the map.
+    func moveIsland(_ id: UUID, toX x: Double, y: Double) {
+        guard let i = islands.firstIndex(where: { $0.id == id }) else { return }
+        islands[i].spotX = min(max(x, 0.1), 0.9)
+        islands[i].spotY = min(max(y, 0.12), 0.88)
+        save()
+    }
+
     // MARK: Putting things right
 
     /// The whole forest as it is now, to go back to.

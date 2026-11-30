@@ -120,7 +120,8 @@ struct DebriefView: View {
                     Circle().fill(Theme.record.opacity(0.12)).frame(width: 176, height: 176)
                     Circle().fill(Theme.record.opacity(0.2)).frame(width: 144, height: 144)
                     Circle().fill(Theme.record).frame(width: 112, height: 112)
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.onAccent).frame(width: 34, height: 34)
+                    // Three bars rising and falling: the usual sign that sound is being recorded. Tapping still stops it.
+                    RecordingBars()
                 }
             }
             .buttonStyle(.plain)
@@ -362,5 +363,27 @@ struct FlowLayout: Layout {
             widest = max(widest, x - spacing)
         }
         return (origins, widest, y + rowHeight)
+    }
+}
+
+/// Three vertical bars that rise and fall out of step with each other while recording.
+/// With Reduce Motion on they hold still at three heights.
+struct RecordingBars: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var color: Color = Theme.onAccent
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 6) {
+                ForEach(0..<3, id: \.self) { i in
+                    // Each bar follows its own slow wave, so the three never move together.
+                    let wave = reduceMotion ? [0.55, 1.0, 0.7][i] : 0.5 + 0.5 * sin(t * (5.2 + Double(i) * 1.3) + Double(i) * 1.9)
+                    Capsule().fill(color).frame(width: 8, height: 14 + 26 * wave)
+                }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .accessibilityHidden(true)
     }
 }

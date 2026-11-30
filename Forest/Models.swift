@@ -209,6 +209,10 @@ struct Island: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String
     var kind: IslandKind = .school
+    /// Where you dragged the island to on the map, as a share of the map's width and height (0 to 1).
+    /// Nil until you move it; until then the map places it for you.
+    var spotX: Double?
+    var spotY: Double?
 
     init(id: UUID = UUID(), name: String, kind: IslandKind = .school) {
         self.id = id; self.name = name; self.kind = kind
@@ -220,6 +224,8 @@ struct Island: Identifiable, Codable, Hashable {
         id = try c.decode(UUID.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         kind = try c.decodeIfPresent(IslandKind.self, forKey: .kind) ?? .school
+        spotX = try c.decodeIfPresent(Double.self, forKey: .spotX)
+        spotY = try c.decodeIfPresent(Double.self, forKey: .spotY)
     }
 }
 

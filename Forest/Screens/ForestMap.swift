@@ -13,8 +13,12 @@ struct ForestMap: View {
     var onNewIsland: (() -> Void)?
 
     @GestureState private var pinch: CGFloat = 1
-    /// Let go, the map eases back from wherever the finger had pulled it.
-    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.4, dampingFraction: 0.8))) private var drag: CGSize = .zero
+    @GestureState private var drag: CGSize = .zero
+    /// The island you are holding, if any. Hold one for a moment and it lifts; then a drag moves that island
+    /// instead of the map, and it stays where you let go.
+    @State private var lifted: UUID?
+    /// How far the lifted island has been carried. Back to nil the moment the finger lifts or the touch is cancelled.
+    @GestureState private var carry: CGSize?
     @State private var floating = false
     @State private var scaleSetByPinch = false
     // Trees are laid out at `drawn`. While you pinch, or a zoom animates, each island is only scaled as a
@@ -49,11 +53,9 @@ struct ForestMap: View {
         GeometryReader { geo in
             let size = geo.size
             let live = min(max(scale * pinch, 1), Self.maxScale)
-            let wanted = CGSize(width: offset.width + drag.width, height: offset.height + drag.height)
-            let held = clamped(wanted, at: live, in: size)
-            // Past where the map can go (anywhere, at normal zoom) it still gives a little under the finger,
-            // so a drag always feels like it has hold of the world, and it springs back when let go.
-            let shift = CGSize(width: held.width + (wanted.width - held.width) * 0.3, height: held.height + (wanted.height - held.height) * 0.3)
+            // A drag pans the map, unless an island is lifted: then the map holds still and the island moves.
+            let pan = lifted == nil ? drag : .zero
+            let shift = clamped(CGSize(width: offset.width + pan.width, height: offset.height + pan.height), at: live, in: size)
             let plan = plan(in: size)
             let slots = Self.layouts[plan.key] ?? shown
 
@@ -62,7 +64,11 @@ struct ForestMap: View {
                     // An island with no place yet is not drawn at all. Drawn early it would be built small in the middle,
                     // then slide and resize to its place, and its trees would fly across the tile as it grew.
                     if index < slots.count {
-                    let slot = slots[index]
+                    // An island you have moved sits where you left it; the rest sit where the map put them.
+                    let placed = slots[index]
+                    let slot = Slot(centre: island.spotX.flatMap { x in island.spotY.map { CGPoint(x: x * size.width, y: $0 * size.height) } } ?? placed.centre,
+                                    width: placed.width)
+                    let held = lifted == island.id
                     let width = slot.width * live
                     let count = store.people(on: island).count
                     let laidOut = slot.width * (index < moved ? settlingTo : drawn)
@@ -84,11 +90,44 @@ struct ForestMap: View {
                             .accessibilityLabel("\(island.name), \(count) people")
                         }
                         .buttonStyle(PressStyle())
+                        // Letting go of a lifted island drops it; it must not also open it.
+                        .disabled(held)
+                        // Hold for a moment to lift the island. The drag that follows is the map's own drag (below), which moves the lifted island.
+                        // Hold for a moment to lift the island, then drag: this one gesture carries it and drops it.
+                        // While an island is lifted the map's own drag and pinch are switched off (below), so they cannot take the touch.
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.4, maximumDistance: 10)
+                                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+                                .updating($carry) { value, state, _ in
+                                    if case .second(true, let move) = value { state = move?.translation ?? .zero }
+                                }
+                                .onChanged { value in
+                                    if case .second = value, lifted == nil {
+                                        Haptic.tap()
+                                        withAnimation(.snappy(duration: 0.2)) { lifted = island.id }
+                                    }
+                                }
+                                .onEnded { value in
+                                    guard case .second(true, let move?) = value else { return }
+                                    let far = abs(move.translation.width) + abs(move.translation.height) > 6
+                                    if far {
+                                        // Drop it where the finger left it, as a share of the map so it survives a relaunch.
+                                        let spread = spread(scale)
+                                        store.moveIsland(island.id, toX: (slot.centre.x + move.translation.width / spread) / size.width,
+                                                         y: (slot.centre.y + move.translation.height / spread) / size.height)
+                                        Haptic.done()
+                                    }
+                                }
+                        )
                         // Each island bobs a little, out of step with its neighbours.
                         .offset(y: floating ? -3 : 3)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 2.2 + Double(index % 4) * 0.35).repeatForever(autoreverses: true), value: floating)
                     }
+                    // Lifted, it grows a touch and follows the finger.
+                    .scaleEffect(held ? 1.07 : 1)
                     .position(place(slot.centre, at: live, shift: shift, in: size))
+                    .offset(held ? carry ?? .zero : .zero)
+                    .zIndex(held ? 10 : 0)
                     .transition(.opacity)
                     }
                 }
@@ -126,8 +165,14 @@ struct ForestMap: View {
                             offset = clamped(offset, at: next, in: size)
                         }
                     }
-                )
+                ),
+                // Off while an island is lifted, so the lifted island's own drag is the only thing following the finger.
+                isEnabled: lifted == nil
             )
+            // The finger has lifted (or the touch was cancelled): whatever was lifted is down again.
+            .onChange(of: carry == nil) { _, down in
+                if down, lifted != nil { withAnimation(.snappy(duration: 0.2)) { lifted = nil } }
+            }
             .onChange(of: scale) { old, next in
                 if scaleSetByPinch { scaleSetByPinch = false; return }
                 // The − and + buttons changed the scale. Zooming in lands on the island nearest the
