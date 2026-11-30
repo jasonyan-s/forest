@@ -87,3 +87,39 @@ extension String {
     /// What someone meant to type: no spaces at the ends, and single spaces between words.
     var tidied: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }
+
+// MARK: What shows behind the pages
+
+/// Paints the window, and each view controller above this view (the navigation stack among them), one colour.
+/// When an island opens or closes, the page underneath shrinks a little and whatever is behind it shows
+/// round its edges. Left alone that is the system's white, which reads as a white border round a green map.
+struct Backdrop: UIViewRepresentable {
+    var color: Color
+
+    func makeUIView(context: Context) -> UIView { Probe(color: UIColor(color)) }
+    func updateUIView(_ view: UIView, context: Context) {}
+
+    private final class Probe: UIView {
+        private let color: UIColor
+
+        init(color: UIColor) {
+            self.color = color
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            isHidden = true
+        }
+
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window else { return }
+            window.backgroundColor = color
+            var next: UIResponder? = self
+            while let responder = next {
+                if let controller = responder as? UIViewController { controller.view.backgroundColor = color }
+                next = responder.next
+            }
+        }
+    }
+}

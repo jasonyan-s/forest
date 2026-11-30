@@ -66,6 +66,8 @@ struct ForestView: View {
             // to fit the space that is left. Once there are results, the list does make room for the keyboard.
             .ignoresSafeArea(.keyboard, edges: searching ? [] : .bottom)
             .background(Theme.mapGround)
+            // Behind the page too, so no white shows round it while an island zooms open or shut.
+            .background(Backdrop(color: Theme.mapGround))
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes(zoom: zoomSpace)
             .sheet(isPresented: $namingIsland) { NewIslandSheet() }

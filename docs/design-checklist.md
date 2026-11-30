@@ -123,3 +123,4 @@ UX laws
 - **App icon:** one healthy oak on an island, from the app's own shapes and colours (`tools/make_icon.swift`).
 - **A header title never breaks mid-word.** A title beside buttons is one line and shrinks to fit ("Recruiting" wrapped to "Recruitin / g" at a larger text size).
 - **A map page is one colour edge to edge.** The island page has no box round the island; the whole page is the map's green, like Forest and Paths. A box of one colour inside a page of another leaves a band at the sides.
+- **Check transitions frame by frame, not only the screens at rest.** While an island zooms open, the page underneath shrinks and whatever is behind it shows round the edges; it was the system's white. `Backdrop` paints the window and navigation stack the map's green.
