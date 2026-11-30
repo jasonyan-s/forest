@@ -516,7 +516,7 @@ struct ChatHistorySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("Chats with \(person.firstName)").style(.title)
+                        Text("Chats with \(person.firstName)").style(.title).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer()
                         CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
                     }

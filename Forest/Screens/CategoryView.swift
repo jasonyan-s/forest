@@ -18,7 +18,7 @@ struct CategoryView: View {
                 HStack(spacing: 12) {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(category.title) leaves").style(.title)
+                        Text("\(category.title) leaves").style(.title).lineLimit(1).minimumScaleFactor(0.7)
                         Text("\(found.count) from \(people) \(people == 1 ? "person" : "people")").style(.subhead, Theme.secondary)
                     }
                     Spacer()

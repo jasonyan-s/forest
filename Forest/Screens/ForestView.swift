@@ -223,28 +223,21 @@ struct IslandLabel: View {
 }
 
 struct Legend: View {
-    private func item(_ h: Health) -> some View {
-        HStack(spacing: 3) {
-            TreeView(health: h, width: 16)
-            Text(h.title).style(.caption, Theme.ink).lineLimit(1).fixedSize()
-        }
-    }
-
     var body: some View {
-        // One row when the four fit; two rows of two when the text is set larger or the phone is narrow.
-        // Never wider than the space it is given: a legend that insists on one row pushes its whole page past the screen's edges.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { item($0) } }
-                .padding(.horizontal, 14).padding(.vertical, 6)
-                .background(Theme.surface, in: Capsule())
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 14) { item(.healthy); item(.thirsty) }
-                HStack(spacing: 14) { item(.withering); item(.sapling) }
+        // Always one line. It stays at the standard text size so the four words fit a phone's width,
+        // and on a narrower screen the words shrink a little. It must never be wider than the space
+        // it is given: a legend that insists on its full width pushes its whole page past the screen's edges.
+        HStack(spacing: 10) {
+            ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
+                HStack(spacing: 3) {
+                    TreeView(health: h, width: 16)
+                    Text(h.title).style(.caption, Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .background(Theme.surface, in: Capsule())
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 
@@ -272,8 +265,9 @@ struct IslandView: View {
                 HStack(spacing: 12) {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(island.name).style(.title)
-                        Text(store.waterLine(for: people)).style(.subhead, Theme.secondary)
+                        // One line each, shrinking to fit: beside three buttons a long name at a large text size would break mid-word.
+                        Text(island.name).style(.title).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(store.waterLine(for: people)).style(.subhead, Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     Spacer()
                     ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
@@ -315,6 +309,8 @@ struct IslandView: View {
                     .defaultScrollAnchor(.center)
                     .scrollDisabled(scale <= 1.01)
                     .frame(height: 260 * min(scale, 1.3))
+                    // The island's ground runs to the screen's edges, like the map it came from.
+                    .padding(.horizontal, -Theme.gutter)
                     .zIndex(-1)
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
@@ -327,10 +323,9 @@ struct IslandView: View {
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
-                .padding(14)
+                // No box round the island: the whole page is the map's ground, one colour edge to edge,
+                // so there is no band of another colour between the island and the sides of the screen.
                 .frame(maxWidth: .infinity)
-                .background(Theme.mapGround, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .simultaneousGesture(
                     MagnifyGesture()
                         .updating($pinch) { value, state, _ in state = value.magnification }
@@ -359,7 +354,7 @@ struct IslandView: View {
             .padding(.bottom, 24)
         }
         .tabBarSpace()
-        .background(Theme.paper)
+        .background(Theme.mapGround)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -401,7 +396,7 @@ struct NewIslandSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
                 CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
-                Text("New island").style(.title)
+                Text("New island").style(.title).lineLimit(1).minimumScaleFactor(0.7)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name").style(.footnote, Theme.secondary)

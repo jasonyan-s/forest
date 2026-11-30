@@ -29,7 +29,7 @@ struct PlantView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
                     CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
-                    Text(editing.map { "Edit \($0.firstName)" } ?? "Plant a new tree").style(.title)
+                    Text(editing.map { "Edit \($0.firstName)" } ?? "Plant a new tree").style(.title).lineLimit(1).minimumScaleFactor(0.7)
                 }
 
                 field("Name") {

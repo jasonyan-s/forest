@@ -117,7 +117,9 @@ UX laws
 ## Larger text sizes, launch, icon (Jason, 2026-11-30)
 
 - **Step for every screen: look at it with the text size set larger** (extra-large and the largest the app allows), not only at the standard size. Jason's own iPhone uses a larger size.
-- **Nothing may insist on one line across the screen.** A row that cannot shrink or wrap (the legend's four words) pushes its whole page wider than the screen, and the side margins vanish. The legend goes to two rows when one does not fit.
+- **Nothing may insist on one line across the screen.** A row that cannot shrink or wrap (the legend's four words) pushes its whole page wider than the screen, and the side margins vanish. The legend stays on one line (Jason: two rows "looks whack"): it is held at the standard text size and its words shrink on a narrow screen.
 - **Labels that share a row stay one size and one line.** The closeness and tree pickers stop growing at the standard text size; a name in a row shrinks a little before it is cut off.
 - **Nothing arrives from a corner.** Islands are not drawn until they have a place, then fade in there. The bobbing starts after they are still.
 - **App icon:** one healthy oak on an island, from the app's own shapes and colours (`tools/make_icon.swift`).
+- **A header title never breaks mid-word.** A title beside buttons is one line and shrinks to fit ("Recruiting" wrapped to "Recruitin / g" at a larger text size).
+- **A map page is one colour edge to edge.** The island page has no box round the island; the whole page is the map's green, like Forest and Paths. A box of one colour inside a page of another leaves a band at the sides.
