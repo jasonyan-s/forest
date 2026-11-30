@@ -102,7 +102,7 @@ UX laws
 
 ## Side margins, leaves, search fade (Jason, 2026-11-29)
 
-- **Step for every screen: check the left and right margins.** Content sits 20 pt in from each edge of the screen (`Theme.gutter`, raised from 16), on every screen, so titles, fields, cards and buttons share one left edge and one right edge. A full-width white field or card is what makes a thin margin look cramped, so look at forms and lists first. Nothing but the map, a horizontally scrolling row of chips and the tab bar runs to the edge.
+- **Step for every screen: check the left and right margins.** Content sits 28 pt in from each edge of the screen (`Theme.gutter`; 16 at first, then 20, then 28 after Jason saw it on his phone), on every screen, so titles, fields, cards and buttons share one left edge and one right edge. A full-width white field or card is what makes a thin margin look cramped, so look at forms and lists first. Nothing but the map, a horizontally scrolling row of chips and the tab bar runs to the edge.
 - **A leaf on a tree has a white edge** all the way round, like a sticker (`LeafIcon(edge:)`). Most leaves are green and so is the crown.
 - **The Forest map's trees carry their leaves too**, one per kind of leaf, up to four, in the same places as on the person's page (`TreeView(leaves:)`). The small islands on Paths do not; a leaf there would be a speck.
 - **No fade over a control.** The header's fade into the map is switched off while searching, where it washed over the first row of leaf pills.
@@ -113,3 +113,11 @@ UX laws
 - **One leaf per thing they told you.** The model is asked for every separate subject, not the single most useful one; the review screen shows one card per leaf, each with an x. Nothing the student said is dropped without them seeing it go.
 - **What you will do is a next step, not a leaf.** "I should send him the article" becomes the step "Send him the article".
 - The rules fallback follows the same two rules, so a phone without Apple Intelligence behaves the same way.
+
+## Larger text sizes, launch, icon (Jason, 2026-11-30)
+
+- **Step for every screen: look at it with the text size set larger** (extra-large and the largest the app allows), not only at the standard size. Jason's own iPhone uses a larger size.
+- **Nothing may insist on one line across the screen.** A row that cannot shrink or wrap (the legend's four words) pushes its whole page wider than the screen, and the side margins vanish. The legend goes to two rows when one does not fit.
+- **Labels that share a row stay one size and one line.** The closeness and tree pickers stop growing at the standard text size; a name in a row shrinks a little before it is cut off.
+- **Nothing arrives from a corner.** Islands are not drawn until they have a place, then fade in there. The bobbing starts after they are still.
+- **App icon:** one healthy oak on an island, from the app's own shapes and colours (`tools/make_icon.swift`).

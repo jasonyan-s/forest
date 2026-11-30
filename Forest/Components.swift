@@ -455,7 +455,7 @@ struct BigButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { Image(icon).renderingMode(.template) }
-                Text(title).font(TextStyle.headline.font)
+                Text(title).font(TextStyle.headline.font).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 46)
@@ -599,7 +599,7 @@ struct PersonRow<Accessory: View>: View {
             // "What they do"), the name sits level with the middle of the value and its state instead of floating at the top.
             HStack(alignment: detail.isEmpty ? .center : .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(person.name).style(.headline).lineLimit(1)
+                    Text(person.name).style(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     if !detail.isEmpty {
                         Text(detail).style(.subhead, Theme.secondary).lineLimit(detailLines).multilineTextAlignment(.leading)
                     }

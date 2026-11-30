@@ -226,6 +226,7 @@ struct TreePicker: View {
                     VStack(spacing: 6) {
                         TreeView(health: .healthy, kind: kind, width: 38).opacity(on ? 1 : 0.4)
                         Text(kind.title).font(TextStyle.caption.font.weight(on ? .semibold : .medium)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                         Capsule().fill(on ? Theme.pine : .clear).frame(width: 22, height: 3)
                     }
                     .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
@@ -237,6 +238,8 @@ struct TreePicker: View {
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
+        // Same cap as the closeness picker above it, so the two rows of labels are one size.
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 

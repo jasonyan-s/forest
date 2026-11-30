@@ -312,7 +312,9 @@ struct ClosenessPicker: View {
                 Button { selection = level } label: {
                     VStack(spacing: 6) {
                         TreeView(health: .healthy, width: 26 + CGFloat(level.rawValue) * 4).opacity(on ? 1 : 0.4)
+                        // One line always: "Know a bit" is the longest, and wrapped it sits lower than its neighbours.
                         Text(level.title).font(TextStyle.caption.font.weight(on ? .semibold : .medium)).foregroundStyle(Theme.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 1)
                         Capsule().fill(on ? Theme.pine : .clear).frame(width: 22, height: 3)
                     }
                     .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
@@ -325,6 +327,8 @@ struct ClosenessPicker: View {
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
+        // Five labels share one row, so they stop growing at the standard size and stay the same size as each other.
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 

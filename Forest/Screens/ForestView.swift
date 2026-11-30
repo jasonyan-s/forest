@@ -223,18 +223,27 @@ struct IslandLabel: View {
 }
 
 struct Legend: View {
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
-                HStack(spacing: 3) {
-                    TreeView(health: h, width: 16)
-                    Text(h.title).style(.caption, Theme.ink).lineLimit(1).fixedSize()
-                }
-            }
+    private func item(_ h: Health) -> some View {
+        HStack(spacing: 3) {
+            TreeView(health: h, width: 16)
+            Text(h.title).style(.caption, Theme.ink).lineLimit(1).fixedSize()
         }
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(Theme.surface, in: Capsule())
-        // Four words have to share one line across a phone, so the legend stops growing a little earlier than the rest.
+    }
+
+    var body: some View {
+        // One row when the four fit; two rows of two when the text is set larger or the phone is narrow.
+        // Never wider than the space it is given: a legend that insists on one row pushes its whole page past the screen's edges.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { item($0) } }
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .background(Theme.surface, in: Capsule())
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 14) { item(.healthy); item(.thirsty) }
+                HStack(spacing: 14) { item(.withering); item(.sapling) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }

@@ -36,6 +36,14 @@ struct ForestMap: View {
     /// The layout on screen. While a new one is being worked out the old one stays, so nothing jumps to the middle.
     @State private var shown: [Slot] = []
 
+    /// The gentle bob starts once the islands have settled. Started with the layout, its endless animation
+    /// would also catch the islands' first move into place and replay it.
+    private func startBobbing() async {
+        guard !floating else { return }
+        try? await Task.sleep(for: .milliseconds(450))
+        floating = true
+    }
+
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
@@ -46,7 +54,10 @@ struct ForestMap: View {
 
             ZStack {
                 ForEach(Array(store.islands.enumerated()), id: \.element.id) { index, island in
-                    let slot = index < slots.count ? slots[index] : Slot(centre: CGPoint(x: size.width / 2, y: size.height / 2), width: 100)
+                    // An island with no place yet is not drawn at all. Drawn early it would be built small in the middle,
+                    // then slide and resize to its place, and its trees would fly across the tile as it grew.
+                    if index < slots.count {
+                    let slot = slots[index]
                     let width = slot.width * live
                     let count = store.people(on: island).count
                     let laidOut = slot.width * (index < moved ? settlingTo : drawn)
@@ -73,6 +84,8 @@ struct ForestMap: View {
                         .animation(reduceMotion ? nil : .easeInOut(duration: 2.2 + Double(index % 4) * 0.35).repeatForever(autoreverses: true), value: floating)
                     }
                     .position(place(slot.centre, at: live, shift: shift, in: size))
+                    .transition(.opacity)
+                    }
                 }
 
                 // An empty forest starts with one ghost island in the middle and the button under it.
@@ -120,13 +133,10 @@ struct ForestMap: View {
                     offset = clamped(offset, at: next, in: size)
                 }
             }
-            .onAppear { floating = true }
-            // Before the first layout is ready there is nowhere to put the islands, so they wait out of sight.
-            .opacity(slots.isEmpty && !store.islands.isEmpty ? 0 : 1)
             // Working out where the islands go takes a moment for a big forest. It happens off the main thread,
             // so the page answers at once and the islands settle into place when the answer arrives.
             .task(id: plan.key) {
-                if let known = Self.layouts[plan.key] { shown = known; return }
+                if let known = Self.layouts[plan.key] { shown = known; await startBobbing(); return }
                 let spots = await Task.detached(priority: .userInitiated) {
                     IslandCluster.place(people: plan.people, labels: plan.labels, in: plan.area)
                 }.value
@@ -134,7 +144,10 @@ struct ForestMap: View {
                 let fresh = spots.map { Slot(centre: $0.centre, width: $0.width) }
                 if Self.layouts.count > 12 { Self.layouts.removeAll() }
                 Self.layouts[plan.key] = fresh
-                withAnimation(shown.isEmpty || reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.5, dampingFraction: 0.82)) { shown = fresh }
+                // The first time, the islands fade in at their places: nothing slides in from anywhere.
+                // After that (an island added or removed) the others glide to their new places.
+                withAnimation(shown.isEmpty || reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.5, dampingFraction: 0.82)) { shown = fresh }
+                await startBobbing()
             }
             // "New island" is an option, not a place: it stays at the bottom, in the middle, while the world moves under it.
             .overlay(alignment: .bottom) {

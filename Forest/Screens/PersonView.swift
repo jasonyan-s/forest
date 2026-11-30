@@ -271,7 +271,7 @@ struct PersonView: View {
                 HStack(spacing: 6) {
                     Image(systemName: UIImage(systemName: "apple.intelligence") != nil ? "apple.intelligence" : "sparkles")
                         .font(.system(size: 15, weight: .semibold))
-                    Text("Plan ahead").font(TextStyle.headline.font)
+                    Text("Plan ahead").font(TextStyle.headline.font).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 46)
@@ -455,7 +455,7 @@ struct LeafSheet: View {
                     .padding(.top, 4)
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 20)
             }
             .background(Theme.surface)
         }
@@ -561,7 +561,7 @@ struct ChatHistorySheet: View {
                         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 20)
             }
             .background(Theme.surface)
         }
@@ -623,7 +623,7 @@ struct TodoSheet: View {
                         .accessibilityValue(row.todo.done ? "Done" : "Not done")
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 20)
             }
             .background(Theme.surface)
         }
