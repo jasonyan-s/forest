@@ -52,7 +52,7 @@ struct HelloStylesView: View {
         ("health/healthy", Theme.healthy), ("health/healthy-light", Theme.healthyLight), ("health/thirsty", Theme.thirsty),
         ("health/withering", Theme.withering), ("health/trunk", Theme.trunk),
     ]
-    private let customIcons = ["icon-forest", "icon-watering-can", "icon-sprout", "icon-paths"]
+    private let customIcons = ["icon-forest", "icon-watering-can", "icon-sprout"]
     private let symbols = ["magnifyingglass", "chevron.left", "chevron.right", "chevron.down", "xmark", "plus", "checkmark", "mic",
                            "calendar", "bubble.left", "checklist", "leaf", "circle", "checkmark.circle.fill", "arrow.right"]
     private let grid = [GridItem(.adaptive(minimum: 96), spacing: 10)]

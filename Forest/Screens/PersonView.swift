@@ -81,6 +81,8 @@ struct PersonView: View {
                         Task { try? await Task.sleep(for: .milliseconds(320)); withAnimation(.snappy) { leafPulse = false } }
                     }
 
+                    nextChat(person)
+
                     HStack {
                         SectionTitle("Leaves")
                         if !store.isScratch {
@@ -101,17 +103,30 @@ struct PersonView: View {
 
                     if !person.introducedBy.isEmpty {
                         SectionTitle("How you met")
-                        HStack(spacing: 12) {
-                            Text(initials(person.introducedBy)).style(.footnote)
-                                .frame(width: 40, height: 40).background(Theme.pineTint, in: Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(person.introducedBy).style(.headline)
-                                Text("introduced you").style(.subhead, Theme.secondary)
+                        // Someone with a tree of their own opens their page; a name with no tree is just a name.
+                        if let introducer = store.people.first(where: { $0.id != person.id && $0.name.caseInsensitiveCompare(person.introducedBy) == .orderedSame }) {
+                            NavigationLink(value: Route.person(introducer.id)) {
+                                PersonRow(person: introducer, health: store.health(of: introducer), detail: "introduced you", padded: false) {
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                                }
+                                .padding(14).card()
                             }
-                            Spacer()
+                            .buttonStyle(PressStyle())
+                        } else {
+                            HStack(spacing: 12) {
+                                Text(initials(person.introducedBy)).style(.footnote)
+                                    .frame(width: 40, height: 40).background(Theme.pineTint, in: Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(person.introducedBy).style(.headline)
+                                    Text("introduced you").style(.subhead, Theme.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(14).card()
                         }
-                        .padding(14).card()
                     }
+
+                    contact(person)
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 24)
@@ -119,6 +134,8 @@ struct PersonView: View {
             }
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear { app.viewingPerson = personID }
+            .onDisappear { if app.viewingPerson == personID { app.viewingPerson = nil } }
             // A new leaf does not just appear: it flies up from the bottom of the page to the tree on an arc.
             .onChange(of: person.leaves.count) { old, new in
                 guard new > old, !reduceMotion, let newest = store.person(personID)?.leaves.max(by: { $0.date < $1.date }) else { return }
@@ -229,19 +246,39 @@ struct PersonView: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             }
-            if !person.met.isEmpty { Text(person.met).style(.body) }
+            if !person.met.isEmpty { Text(metLine(person.met)).style(.body) }
             if !talked.isEmpty {
                 ChatTimeline(chats: Array(talked.suffix(3)), health: health)
             }
-            // Three equal buttons across the card: the chats, the leaves, what you still owe them.
-            HStack(spacing: 8) {
-                stat("\(talked.count) \(talked.count == 1 ? "chat" : "chats")") { detail = .chats }
-                stat("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", action: showLeaves)
-                stat("\(person.openTodos.count) to do") { detail = .todos }
+            // Equal buttons across the card: the chats, the leaves, what you still owe them.
+            // Only the ones with something behind them: "0 chats, 0 leaves, 0 to do" on a new tree says nothing and opens nothing.
+            let todos = person.openTodos.count
+            if !talked.isEmpty || !person.leaves.isEmpty || todos > 0 {
+                HStack(spacing: 8) {
+                    if !talked.isEmpty { stat("\(talked.count) \(talked.count == 1 ? "chat" : "chats")") { detail = .chats } }
+                    if !person.leaves.isEmpty { stat("\(person.leaves.count) \(person.leaves.count == 1 ? "leaf" : "leaves")", action: showLeaves) }
+                    if todos > 0 { stat("\(todos) to do") { detail = .todos } }
+                }
+            } else if person.met.isEmpty {
+                // A brand-new tree with nothing recorded yet.
+                Text("No chats yet").style(.body, Theme.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16).card()
+    }
+
+    /// Where you met, as a sentence. The form asks "Where you met", so the answer is often just a place
+    /// ("Design club mixer"), which on its own on this card says nothing.
+    private func metLine(_ met: String) -> String {
+        let text = met.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = text.lowercased()
+        if lower.hasPrefix("met ") || lower.hasPrefix("we met") || lower.hasPrefix("introduced") { return text }
+        let joiners = ["at ", "in ", "on ", "through ", "via ", "from ", "during ", "over ", "by "]
+        let rest = text.prefix(1).lowercased() + text.dropFirst()
+        if joiners.contains(where: lower.hasPrefix) { return "Met \(rest)" }
+        // A place or event: keep its own capitals ("Met at Design club mixer").
+        return "Met at \(text)"
     }
 
     private func stat(_ title: String, action: @escaping () -> Void) -> some View {
@@ -259,12 +296,25 @@ struct PersonView: View {
 
     private func actions(_ person: Person) -> some View {
         HStack(spacing: 10) {
-            Button { if let url = URL(string: "sms:") { openURL(url) } } label: {
-                Image(systemName: "bubble.left").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.ink)
-                    .frame(width: 46, height: 46).card(radius: 16)
+            let phone = (person.phone ?? "").filter { !$0.isWhitespace }
+            let email = (person.email ?? "").trimmingCharacters(in: .whitespaces)
+            let bubble = Image(systemName: "bubble.left").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.ink)
+                .frame(width: 46, height: 46).card(radius: 16)
+            if phone.isEmpty && email.isEmpty {
+                // Nothing to reach them on yet, so the button opens the form where you add it.
+                Button { editing = true } label: { bubble }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add contact details for \(person.firstName)")
+            } else {
+                Menu {
+                    if !phone.isEmpty {
+                        Button("Message", systemImage: "message") { open("sms:\(phone)") }
+                        Button("Call", systemImage: "phone") { open("tel:\(phone)") }
+                    }
+                    if !email.isEmpty { Button("Email", systemImage: "envelope") { open("mailto:\(email)") } }
+                } label: { bubble }
+                .accessibilityLabel("Contact \(person.firstName)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Message \(person.firstName)")
 
             NavigationLink(value: Route.planAhead(person.id)) {
                 // Plan ahead is the one screen written by the on-device model, so it carries that mark.
@@ -283,6 +333,76 @@ struct PersonView: View {
         }
         .padding(.horizontal, Theme.gutter).padding(.top, 10).padding(.bottom, 6)
         .background(Theme.paper)
+    }
+
+    private func open(_ address: String) {
+        if let url = URL(string: address) { openURL(url) }
+    }
+
+    // MARK: Next chat: when it is, and what you decided to raise
+
+    @ViewBuilder
+    private func nextChat(_ person: Person) -> some View {
+        let booked = store.chatsComingUp.first { $0.personID == person.id }
+        let points = person.talking
+        if booked != nil || !points.isEmpty {
+            // One clear box for the next chat. Tapping it opens Plan ahead, where the list is changed.
+            NavigationLink(value: Route.planAhead(person.id)) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Next chat").style(.headline)
+                            Text(booked.map { "\($0.kind) on \($0.date.shortDay) at \($0.date.clock)" } ?? "Not booked yet")
+                                .style(.subhead, Theme.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    ForEach(points) { point in
+                        HStack(alignment: .top, spacing: 10) {
+                            LeafIcon(category: point.category, size: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(point.title).style(.callout).multilineTextAlignment(.leading)
+                                if !point.detail.isEmpty {
+                                    Text(point.detail).style(.footnote, Theme.secondary).multilineTextAlignment(.leading).lineLimit(2)
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16).card(fill: Theme.pineTint)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Next chat. \(points.count) talking \(points.count == 1 ? "point" : "points"). Opens Plan ahead")
+        }
+    }
+
+    // MARK: Contact details
+
+    @ViewBuilder
+    private func contact(_ person: Person) -> some View {
+        let phone = (person.phone ?? "").trimmingCharacters(in: .whitespaces)
+        let email = (person.email ?? "").trimmingCharacters(in: .whitespaces)
+        if !phone.isEmpty || !email.isEmpty {
+            SectionTitle("Contact")
+            RowGroup(items: [("phone", phone, "tel:\(phone.filter { !$0.isWhitespace })"), ("envelope", email, "mailto:\(email)")].filter { !$0.1.isEmpty }.map { ContactLine(symbol: $0.0, text: $0.1, address: $0.2) }) { line in
+                Button { open(line.address) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: line.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.pine).frame(width: 28)
+                        Text(line.text).style(.body)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private struct ContactLine: Identifiable {
+        var symbol: String, text: String, address: String
+        var id: String { symbol }
     }
 
     private func startDebrief(_ person: Person) {
@@ -307,8 +427,6 @@ struct LeafCard: View {
                 Text(leaf.topic).font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(leaf.category.title).style(.footnote, Theme.secondary)
                 Spacer()
-                // Picked to bring up next time, here or on Plan ahead.
-                if leaf.bringUp { Text("For next chat").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.pine) }
                 Text(leaf.date.monthDay).style(.footnote, Theme.secondary)
             }
             Text(leaf.text).style(.quote).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -448,9 +566,10 @@ struct LeafSheet: View {
                         .buttonStyle(PressStyle())
                     }
 
-                    BigButton(title: leaf.bringUp ? "Remove from next chat" : "Bring up next chat",
-                              tint: leaf.bringUp ? Theme.secondary : Theme.pine) {
-                        store.setBringUp(!leaf.bringUp, leaf: leaf.id, person: personID)
+                    let bringing = store.isBringingUp(leaf.id, person: personID)
+                    BigButton(title: bringing ? "Remove from next chat" : "Bring up next chat",
+                              tint: bringing ? Theme.secondary : Theme.pine) {
+                        store.setBringUp(!bringing, leaf: leaf.id, person: personID)
                     }
                     .padding(.top, 4)
                     }

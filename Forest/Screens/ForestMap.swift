@@ -13,7 +13,8 @@ struct ForestMap: View {
     var onNewIsland: (() -> Void)?
 
     @GestureState private var pinch: CGFloat = 1
-    @GestureState private var drag: CGSize = .zero
+    /// Let go, the map eases back from wherever the finger had pulled it.
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.4, dampingFraction: 0.8))) private var drag: CGSize = .zero
     @State private var floating = false
     @State private var scaleSetByPinch = false
     // Trees are laid out at `drawn`. While you pinch, or a zoom animates, each island is only scaled as a
@@ -48,7 +49,11 @@ struct ForestMap: View {
         GeometryReader { geo in
             let size = geo.size
             let live = min(max(scale * pinch, 1), Self.maxScale)
-            let shift = clamped(CGSize(width: offset.width + drag.width, height: offset.height + drag.height), at: live, in: size)
+            let wanted = CGSize(width: offset.width + drag.width, height: offset.height + drag.height)
+            let held = clamped(wanted, at: live, in: size)
+            // Past where the map can go (anywhere, at normal zoom) it still gives a little under the finger,
+            // so a drag always feels like it has hold of the world, and it springs back when let go.
+            let shift = CGSize(width: held.width + (wanted.width - held.width) * 0.3, height: held.height + (wanted.height - held.height) * 0.3)
             let plan = plan(in: size)
             let slots = Self.layouts[plan.key] ?? shown
 
@@ -99,16 +104,16 @@ struct ForestMap: View {
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
-            // High priority, so a drag that starts on an island or a tree pans the map instead of
-            // opening it when the finger lifts. A tap never moves 8 pt, so it still reaches the button.
+            // High priority, so a drag or a pinch that starts on an island or a tree moves the map instead of
+            // opening the island when the fingers lift. A tap never moves 8 pt, so it still reaches the button.
+            // Drag and pinch are one gesture here: left as two, a pinch with a finger on an island opened that island.
             .highPriorityGesture(
                 DragGesture(minimumDistance: 8)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
                         offset = clamped(CGSize(width: offset.width + value.translation.width, height: offset.height + value.translation.height), at: scale, in: size)
                     }
-            )
-            .simultaneousGesture(
+                .simultaneously(with:
                 MagnifyGesture()
                     .updating($pinch) { value, state, _ in state = value.magnification }
                     .onEnded { value in
@@ -121,6 +126,7 @@ struct ForestMap: View {
                             offset = clamped(offset, at: next, in: size)
                         }
                     }
+                )
             )
             .onChange(of: scale) { old, next in
                 if scaleSetByPinch { scaleSetByPinch = false; return }

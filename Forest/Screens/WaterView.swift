@@ -8,6 +8,9 @@ struct WaterView: View {
     @State private var picked: Set<UUID> = []
     @State private var islandFilter: UUID?
     @State private var justAdded: [Chat] = []
+    @State private var adding = false
+    @State private var toAdd: Set<UUID> = []
+    @State private var calendarNote: String?
 
     var body: some View {
         NavigationStack {
@@ -18,18 +21,54 @@ struct WaterView: View {
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes()
+            .sheet(isPresented: $adding) { addSheet }
         }
     }
 
-    private func header(_ title: String) -> some View {
+    private func header(_ title: String, canAdd: Bool = true) -> some View {
         HStack {
-            Text(title).style(.largeTitle)
+            Text(title).style(.largeTitle).lineLimit(1).minimumScaleFactor(0.7)
             Spacer()
-            Image("icon-watering-can").renderingMode(.template).foregroundStyle(Theme.water)
-                .frame(width: 44, height: 44).background(Theme.waterTint, in: Circle())
-                .accessibilityHidden(true)
+            // Anyone can go on this week's list, thirsty or not: someone you want to see before a deadline, say.
+            if canAdd, !store.canAddToWater.isEmpty {
+                CircleIconButton(systemName: "plus", label: "Add someone to this week") { toAdd = []; adding = true }
+            }
         }
         .padding(.top, 8)
+    }
+
+    /// Pick people who are not on the list yet; they join it whatever state their tree is in.
+    private var addSheet: some View {
+        NavigationStack {
+            ScrollView {
+                RowGroup(items: store.canAddToWater) { person in
+                    let on = toAdd.contains(person.id)
+                    Button { Haptic.pick(); if on { toAdd.remove(person.id) } else { toAdd.insert(person.id) } } label: {
+                        PersonRow(person: person, health: store.health(of: person), detail: person.role,
+                                  value: store.quietValue(person), state: store.health(of: person).title) {
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
+                        }
+                        .background(on ? Theme.waterTint : Theme.surface)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
+            }
+            .background(Theme.paper)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                BigButton(title: toAdd.isEmpty ? "Add to this week" : "Add \(toAdd.count) to this week", tint: Theme.water) {
+                    withAnimation(.snappy) { store.addToWater(toAdd) }
+                    adding = false
+                }
+                .disabled(toAdd.isEmpty).opacity(toAdd.isEmpty ? 0.4 : 1)
+                .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
+            }
+            .navigationTitle("Water this week")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } } }
+        }
     }
 
     // MARK: The list
@@ -46,7 +85,10 @@ struct WaterView: View {
                 // Centred and the same size as the "2 weeks" on a person's page, so the leading figure looks the same everywhere.
                 VStack(spacing: 0) {
                     Text("\(store.needWater.count)").style(.number)
-                    Text(store.needWater.count == 1 ? "tree needs water" : "trees need water").style(.subhead, Theme.secondary)
+                    // Trees you added by hand may not be thirsty, so with any of those on the list it says "to water".
+                    Text(store.extraWater.isEmpty ? (store.needWater.count == 1 ? "tree needs water" : "trees need water")
+                                                  : (store.needWater.count == 1 ? "tree to water" : "trees to water"))
+                        .style(.subhead, Theme.secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
@@ -67,7 +109,10 @@ struct WaterView: View {
             if !picked.isEmpty {
                 BigButton(title: "Add \(picked.count) of \(store.needWater.count) to your calendar", tint: Theme.water) {
                     let order = store.needWater.map(\.id).filter(picked.contains)
-                    withAnimation { justAdded = store.schedule(order); picked = [] }
+                    let made = store.schedule(order)
+                    withAnimation { justAdded = made; picked = [] }
+                    // The same chats go into the phone's own calendar (Apple Calendar, and Google's if that account is on the phone).
+                    Task { calendarNote = await PhoneCalendar.add(made, in: store) }
                 }
                 .padding(.horizontal, Theme.gutter).padding(.vertical, 8)
                 .background(Theme.paper)
@@ -100,6 +145,15 @@ struct WaterView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+        // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
+        .contextMenu {
+            if store.extraWater.contains(person.id) {
+                Button("Remove from this week", systemImage: "minus.circle", role: .destructive) {
+                    picked.remove(person.id)
+                    withAnimation(.snappy) { store.removeFromWater(person.id) }
+                }
+            }
+        }
     }
 
     // MARK: 06c · On your calendar
@@ -107,13 +161,15 @@ struct WaterView: View {
     private var onCalendar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                header("On your calendar")
+                header("On your calendar", canAdd: false)
                 RowGroup(items: justAdded) { chat in
                     if let person = store.person(chat.personID) {
                         PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? chat.kind, detailLines: 2,
                                   value: chat.date.shortDay, state: chat.date.clock)
                     }
                 }
+                // Whether they also reached the phone's calendar, and what to do if they did not.
+                if let calendarNote { Text(calendarNote).style(.subhead, Theme.secondary) }
             }
             .padding(.horizontal, Theme.gutter)
         }

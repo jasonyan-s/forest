@@ -123,3 +123,19 @@ struct Backdrop: UIViewRepresentable {
         }
     }
 }
+
+
+// MARK: Swipe back
+
+/// The pages draw their own back button and hide the system's navigation bar, which also switches off the
+/// swipe from the left edge. This switches it back on for every pushed page.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1
+    }
+}

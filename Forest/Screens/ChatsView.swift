@@ -30,9 +30,10 @@ struct ChatsView: View {
                             if let person = store.person(chat.personID) { upcoming(chat, person) }
                         }
                     }
-                    if !store.chatsEarlier.isEmpty {
-                        SectionTitle("Earlier")
-                        RowGroup(items: store.chatsEarlier) { chat in
+                    // The record, newest first, in three stretches of time so a long history is not one endless list.
+                    ForEach(past, id: \.title) { stretch in
+                        SectionTitle(stretch.title)
+                        RowGroup(items: stretch.chats) { chat in
                             if let person = store.person(chat.personID) { earlier(chat, person) }
                         }
                     }
@@ -46,6 +47,15 @@ struct ChatsView: View {
             .forestRoutes()
             .sheet(isPresented: $pickingPerson) { personPicker }
         }
+    }
+
+    /// Chats already debriefed, split by how long ago they were. Empty stretches are left out.
+    private var past: [(title: String, chats: [Chat])] {
+        func daysAgo(_ chat: Chat) -> Double { store.today.timeIntervalSince(chat.date) / 86_400 }
+        let all = store.chatsEarlier
+        return [("Last 7 days", all.filter { daysAgo($0) < 7 }),
+                ("Last 30 days", all.filter { daysAgo($0) >= 7 && daysAgo($0) < 30 }),
+                ("Older", all.filter { daysAgo($0) >= 30 })].filter { !$0.1.isEmpty }.map { (title: $0.0, chats: $0.1) }
     }
 
     /// Deletes or cancels a chat, with a line at the bottom that can bring it back.

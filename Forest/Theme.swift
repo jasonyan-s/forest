@@ -24,6 +24,8 @@ enum Theme {
     static let water        = Color(light: 0x2B6A99, dark: 0x86B8E0)
     static let waterTint    = Color(light: 0xDDE9F3, dark: 0x1C2D3B)
     static let record       = Color(light: 0xC7402D, dark: 0xE2604B)
+    /// The same red, for the two places that say something needs doing: "N need water", and a needed field's star.
+    static let alert        = record
 
     static let mapGround   = Color(light: 0xD4E6D0, dark: 0x18241B)   // soft green on the leaf hue (110°); was a light blue "water" in Figma
     static let mapShade    = Color(light: 0xBDD4B8, dark: 0x121C15)

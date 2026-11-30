@@ -8,12 +8,15 @@ final class ForestStore {
     var islands: [Island] = []
     var people: [Person] = []
     var chats: [Chat] = []
+    /// People you put on this week's watering list yourself, whatever state their tree is in.
+    var extraWater: Set<UUID> = []
 
     private struct Snapshot: Codable {
         var islands: [Island]
         var people: [Person]
         var chats: [Chat]
         var version: Int?
+        var extraWater: [UUID]?
     }
 
     /// 2 = the sample people say who introduced them, which is what Paths draws.
@@ -35,6 +38,7 @@ final class ForestStore {
         persists = true
         if let data = try? Data(contentsOf: fileURL), let snap = try? JSONDecoder().decode(Snapshot.self, from: data) {
             islands = snap.islands; people = snap.people; chats = snap.chats
+            extraWater = Set(snap.extraWater ?? [])
             let saved = snap.version ?? 1
             if saved < 2 { addSampleIntroductions() }
             if saved < 3 { addSampleKinds() }
@@ -58,7 +62,7 @@ final class ForestStore {
 
     func save() {
         guard persists else { return }
-        let snap = Snapshot(islands: islands, people: people, chats: chats, version: Self.dataVersion)
+        let snap = Snapshot(islands: islands, people: people, chats: chats, version: Self.dataVersion, extraWater: Array(extraWater))
         if let data = try? JSONEncoder().encode(snap) { try? data.write(to: fileURL, options: .atomic) }
     }
 
@@ -105,6 +109,7 @@ final class ForestStore {
         dayShift = 0
         let sample = SampleData.make()
         islands = sample.islands; people = sample.people; chats = sample.chats
+        extraWater = []
         save()
     }
 
@@ -172,10 +177,18 @@ final class ForestStore {
         return ("\(whole / 7) weeks", "since you spoke")
     }
 
-    /// People whose trees need water, quietest first.
+    /// People to water this week, quietest first: everyone whose tree needs it, plus anyone you added yourself.
     var needWater: [Person] {
-        people.filter { health(of: $0).needsWater }.sorted { weeksQuiet($0) > weeksQuiet($1) }
+        people.filter { health(of: $0).needsWater || extraWater.contains($0.id) }.sorted { weeksQuiet($0) > weeksQuiet($1) }
     }
+
+    /// Everyone not on this week's list, by name: who you can add to it.
+    var canAddToWater: [Person] {
+        people.filter { !health(of: $0).needsWater && !extraWater.contains($0.id) }.sorted { $0.name < $1.name }
+    }
+
+    func addToWater(_ ids: Set<UUID>) { extraWater.formUnion(ids); save() }
+    func removeFromWater(_ id: UUID) { extraWater.remove(id); save() }
 
     /// Something concrete to open with: an open to-do from their newest leaf that has one, else their newest leaf.
     func opener(for person: Person) -> (category: LeafCategory, text: String)? {
@@ -202,6 +215,9 @@ final class ForestStore {
         }
         people[p].closeness = closeness
         people[p].cadenceDays = cadenceDays
+        // The chat has happened: its talking points are used up, and a tree you added to this week by hand is watered.
+        people[p].talkingPoints = nil
+        extraWater.remove(personID)
         if let chatID, let c = chats.firstIndex(where: { $0.id == chatID }) {
             chats[c].debriefed = true
             // A chat debriefed while the test date is moved forward counts as held on that date.
@@ -238,13 +254,14 @@ final class ForestStore {
         fileprivate var islands: [Island]
         fileprivate var people: [Person]
         fileprivate var chats: [Chat]
+        fileprivate var extraWater: Set<UUID>
     }
 
-    func moment() -> Moment { Moment(islands: islands, people: people, chats: chats) }
+    func moment() -> Moment { Moment(islands: islands, people: people, chats: chats, extraWater: extraWater) }
 
     /// Puts the forest back to an earlier moment. This is what Undo does.
     func restore(_ moment: Moment) {
-        islands = moment.islands; people = moment.people; chats = moment.chats
+        islands = moment.islands; people = moment.people; chats = moment.chats; extraWater = moment.extraWater
         save()
     }
 
@@ -263,6 +280,7 @@ final class ForestStore {
     func deletePerson(_ id: UUID) {
         people.removeAll { $0.id == id }
         chats.removeAll { $0.personID == id }
+        extraWater.remove(id)
         save()
     }
 
@@ -309,10 +327,31 @@ final class ForestStore {
         save()
     }
 
+    /// Puts a leaf on the list for the next chat, or takes it off.
     func setBringUp(_ on: Bool, leaf leafID: UUID, person personID: UUID) {
         guard let p = people.firstIndex(where: { $0.id == personID }),
-              let l = people[p].leaves.firstIndex(where: { $0.id == leafID }) else { return }
-        people[p].leaves[l].bringUp = on
+              let leaf = people[p].leaves.first(where: { $0.id == leafID }) else { return }
+        var points = people[p].talking.filter { $0.leafID != leafID }
+        if on { points.append(TalkingPoint(title: leaf.topic, detail: leaf.text, category: leaf.category, leafID: leafID)) }
+        people[p].talkingPoints = points.isEmpty ? nil : points
+        save()
+    }
+
+    func isBringingUp(_ leafID: UUID, person personID: UUID) -> Bool {
+        person(personID)?.talking.contains { $0.leafID == leafID } ?? false
+    }
+
+    /// Replaces the whole list for the next chat, as chosen on Plan ahead.
+    func setTalkingPoints(_ points: [TalkingPoint], for personID: UUID) {
+        guard let p = people.firstIndex(where: { $0.id == personID }) else { return }
+        people[p].talkingPoints = points.isEmpty ? nil : points
+        save()
+    }
+
+    func removeTalkingPoint(_ id: UUID, for personID: UUID) {
+        guard let p = people.firstIndex(where: { $0.id == personID }) else { return }
+        let points = people[p].talking.filter { $0.id != id }
+        people[p].talkingPoints = points.isEmpty ? nil : points
         save()
     }
 

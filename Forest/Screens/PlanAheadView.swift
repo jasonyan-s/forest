@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 10 · Plan ahead: questions to open with, what you owe them, and what to bring up, from your own leaves.
+// 10 · Plan ahead: questions to open with, then one list of talking points (what you owe them and topics from your leaves).
 
 struct PlanAheadView: View {
     @Environment(ForestStore.self) private var store
@@ -68,47 +68,20 @@ struct PlanAheadView: View {
                         }
                     }
 
-                    let owed = person.leaves.flatMap { leaf in leaf.todos.filter { !$0.done }.map { (leaf, $0) } }
-                    if !owed.isEmpty {
-                        SectionTitle("Follow up")
-                        ForEach(owed, id: \.1.id) { leaf, todo in
-                            Button { Haptic.pick(); store.toggleTodo(todo.id, leaf: leaf.id, person: personID) } label: {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: "circle").font(.system(size: 22)).foregroundStyle(Theme.secondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(todo.text).style(.body).multilineTextAlignment(.leading)
-                                        HStack(spacing: 4) {
-                                            LeafIcon(category: leaf.category, size: 14)
-                                            Text(leaf.category.title).style(.footnote, Theme.secondary)
-                                        }
-                                    }
-                                    Spacer()
-                                    Text(leaf.date.monthDay).style(.footnote, Theme.secondary)
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityValue("Not done")
-                        }
-                    }
-
-                    if loading || !topics.isEmpty { SectionTitle("Bring up") }
-                    if loading {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(Theme.pine)
-                            Text("Reading your leaves…").style(.subhead, Theme.secondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                    }
-                    ForEach(topics) { topic in
-                        let on = chosen.contains(topic.id)
-                        Button { if on { chosen.remove(topic.id) } else { chosen.insert(topic.id) } } label: {
+                    // One list of things to raise: what you said you would do first, then topics from your leaves.
+                    // Tick the ones you want; they go on the Next chat card on the person's page.
+                    let items = points(for: person)
+                    if loading || !items.isEmpty { SectionTitle("Talking points") }
+                    ForEach(items) { item in
+                        let on = chosen.contains(item.id)
+                        Button { Haptic.pick(); if on { chosen.remove(item.id) } else { chosen.insert(item.id) } } label: {
                             HStack(alignment: .top, spacing: 12) {
-                                LeafIcon(category: topic.category, size: 24)
+                                LeafIcon(category: item.category, size: 24)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(topic.title).style(.headline)
-                                    Text(topic.reason).style(.subhead, Theme.secondary).multilineTextAlignment(.leading)
+                                    Text(item.title).style(.headline).multilineTextAlignment(.leading)
+                                    if !item.detail.isEmpty {
+                                        Text(item.detail).style(.subhead, Theme.secondary).multilineTextAlignment(.leading)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: on ? "checkmark" : "plus").font(.system(size: 13, weight: .bold))
@@ -120,6 +93,13 @@ struct PlanAheadView: View {
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
+                    if loading {
+                        HStack(spacing: 10) {
+                            ProgressView().tint(Theme.pine)
+                            Text("Reading your leaves…").style(.subhead, Theme.secondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                    }
                 }
                 .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
             }
@@ -129,7 +109,7 @@ struct PlanAheadView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !loading {
                     let count = chosen.count
-                    BigButton(title: count == 0 ? "Back to \(person.firstName)" : "Take \(count) \(count == 1 ? "topic" : "topics") to \(next?.kind.lowercased() ?? "your chat")") {
+                    BigButton(title: count == 0 ? "Back to \(person.firstName)" : "Take \(count) to \(next?.kind.lowercased() ?? "your chat")") {
                         take(person)
                     }
                     .padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(Theme.paper)
@@ -137,6 +117,9 @@ struct PlanAheadView: View {
             }
             .task {
                 guard topics.isEmpty, icebreakers.isEmpty else { return }
+                // What you owe them is known at once; start with those ticked (or with whatever was picked last time).
+                let saved = person.talking
+                chosen = Set(points(for: person).filter { item in saved.isEmpty || saved.contains { $0.todoID == item.todoID } }.map(\.id))
                 // Something to open with straight away, from simple rules; the model's own questions replace them when they arrive.
                 icebreakers = Rules.icebreakers(for: person)
                 // One after the other: the on-device model answers one request at a time.
@@ -144,9 +127,9 @@ struct PlanAheadView: View {
                 if !questions.isEmpty { withAnimation(.snappy) { icebreakers = questions } }
                 let found = await ForestAI.planAhead(for: person)
                 topics = found
-                // Start from what is already on the list for next time; with nothing picked yet, suggest the first two.
-                let kept = found.filter { leaf(for: $0, of: person)?.bringUp == true }
-                chosen = Set((kept.isEmpty ? Array(found.prefix(2)) : kept).map(\.id))
+                // Topics already on the list stay ticked; with nothing picked yet, suggest the first two.
+                let kept = found.filter { topic in saved.contains { $0.leafID != nil && $0.leafID == leaf(for: topic, of: person)?.id } }
+                chosen.formUnion((saved.isEmpty ? Array(found.prefix(2)) : kept).map(\.id))
                 loading = false
             }
         }
@@ -158,13 +141,18 @@ struct PlanAheadView: View {
             ?? person.leaves.filter { $0.category == topic.category }.max { $0.date < $1.date }
     }
 
-    /// Marks the chosen topics' leaves "for next chat" and unmarks the ones left out.
-    /// The mark shows on the leaf's card and sheet on the person's page.
+    /// Everything that could be raised: open to-dos (newest leaf first), then the topics suggested from the leaves.
+    private func points(for person: Person) -> [TalkingPoint] {
+        let owed = person.leaves.sorted { $0.date > $1.date }.flatMap { leaf in
+            leaf.todos.filter { !$0.done }.map { TalkingPoint(id: $0.id, title: $0.text, category: leaf.category, leafID: leaf.id, todoID: $0.id) }
+        }
+        let suggested = topics.map { TalkingPoint(id: $0.id, title: $0.title, detail: $0.reason, category: $0.category, leafID: leaf(for: $0, of: person)?.id) }
+        return owed + suggested
+    }
+
+    /// Saves the ticked items as the list for the next chat. They show on the Next chat card on the person's page.
     private func take(_ person: Person) {
-        // Two topics can come from the same leaf, so work out the leaves first: picked wins over left out.
-        let picked = Set(topics.filter { chosen.contains($0.id) }.compactMap { leaf(for: $0, of: person)?.id })
-        let offered = Set(topics.compactMap { leaf(for: $0, of: person)?.id })
-        for id in offered { store.setBringUp(picked.contains(id), leaf: id, person: person.id) }
+        store.setTalkingPoints(points(for: person).filter { chosen.contains($0.id) }, for: person.id)
         dismiss()
     }
 }

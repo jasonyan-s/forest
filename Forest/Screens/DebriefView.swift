@@ -292,6 +292,8 @@ struct DebriefView: View {
                 let before = store.moment()
                 store.saveDebrief(for: person.id, chatID: target.chatID, transcript: transcript, result: result, closeness: closeness, cadenceDays: cadence)
                 dismiss()
+                // Started from Chats or Water, the debrief ends on the person's page, where the new leaves are.
+                app.open(person: person.id)
                 // Say what the save did, on the screen underneath, with the tree as it is now.
                 app.confirm(grown == 0 ? "\(person.firstName)'s tree is watered" : grown == 1 ? "\(person.firstName)'s tree grew a leaf" : "\(person.firstName)'s tree grew \(grown) leaves",
                             health: store.person(person.id).map { store.health(of: $0) } ?? .healthy, kind: person.treeKind) { [store] in store.restore(before) }

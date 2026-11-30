@@ -138,6 +138,18 @@ struct Leaf: Identifiable, Codable, Hashable {
     var bringUp = false
 }
 
+/// One thing to raise at the next chat with someone: a topic from a leaf, or something you owe them.
+struct TalkingPoint: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var title: String
+    var detail = ""
+    var category: LeafCategory
+    /// The leaf it came from, if it came from one.
+    var leafID: UUID?
+    /// The to-do it stands for, if it is something you said you would do.
+    var todoID: UUID?
+}
+
 /// The kind of tree someone is drawn as. It says nothing about them: it is there so a forest is not one tree repeated,
 /// and so you can tell people apart by shape. You can pick one when you plant or edit a tree.
 enum TreeKind: String, Codable, CaseIterable, Identifiable {
@@ -161,6 +173,13 @@ struct Person: Identifiable, Codable, Hashable {
     var created = Date()
     /// The tree you picked for them, or nil if you never picked one. Optional so forests saved before this still load.
     var tree: TreeKind?
+    /// How to reach them. Optional for the same reason, and because you often plant a tree before you have a number.
+    var phone: String?
+    var email: String?
+    /// What you have decided to raise at the next chat. Cleared when that chat is debriefed.
+    var talkingPoints: [TalkingPoint]?
+
+    var talking: [TalkingPoint] { talkingPoints ?? [] }
 
     /// The tree they are drawn as: your pick, or a steady choice made from their id so the forest is mixed from the start.
     var treeKind: TreeKind { tree ?? TreeKind.allCases[Int(id.uuid.0) % TreeKind.allCases.count] }

@@ -31,7 +31,7 @@ The app starts with sample data for a Penn sophomore recruiting for software eng
 | Plan ahead (icebreaker questions, follow-ups, topics to bring up) | Built |
 | Leaves by category (every Travel leaf, every Career leaf, …) | Built |
 | Plant a new tree | Built |
-| Paths | Built as a mind map of who introduced whom. Not in the Figma file yet |
+| Paths | Removed on 2026-11-30 at Jason's direction (it is in git history). Who introduced whom still shows on each person's page |
 | Hello world, Hello styles | Built (technical requirements 1 and 2) |
 | Withering formula test | Built. Hello world → Withering formula: the formula, a date slider, every tree's numbers |
 | Frame-rate test | Built. Hello world → 150 trees, frame rate: the Forest map with 18, 60 or 150 trees and a live fps meter. Not yet run on a real phone |
@@ -40,11 +40,10 @@ The Forest screen is a world, not a grid: the islands sit in one tight group, li
 
 Zoom and pan: pinch the world, or use the − and + beside search, to zoom up to 2.4×; drag to pan when zoomed in. The − and + buttons land on the island nearest the middle of the view, so a tap never zooms into empty ground. The world runs edge to edge: islands that drift under the title or the legend fade into the background instead of being cut off. An island opens by zooming out of its tile and closes by zooming back in. On an island, pinch or use − and + to zoom the island itself. Trees grow in when an island appears, and a person's tree changes with a spring when its health changes.
 
-Paths is a map that branches like a mind map: you are in the middle, a thin branch runs to each island that has people on it (drawn as it is on the Forest tab, with its trees on it), splits to the people on it you met on your own, and carries on to the people they introduced, getting thinner as it goes. Someone introduced by a person on another island sits on their introducer's branch. Big branches run up and down the screen, where a phone has room. Tap an island or a tree to light its branch back to you; pinch, drag or use − and + to move around. The layout is in `PathGraph` (`Screens/PathsView.swift`).
 
 Leaf categories: tap search on the Forest tab to see every category with its count, or type one ("travel"). A leaf's sheet also links to all leaves of its kind.
 
-Planting a tree asks who introduced you. Type a name and pick the matching person to link the new tree to theirs on Paths; a name with no tree shows on the map as initials. Leave it empty for someone you met on your own.
+Planting a tree asks who introduced you: pick someone already in the forest, or no one. Their card on the new person's page opens the introducer's page.
 
 Not started: reconnect notifications, dark mode.
 
@@ -125,3 +124,10 @@ A save or a delete shows a line at the bottom with Undo for five seconds, which 
 `docs/design-checklist.md` holds the three lists the UI is checked against (practical tips to follow, and two lists of tells to avoid), with how each applies here. The 2026-11-25 pass changed the palette from cream to green-tinted neutrals, layered the shadows, made running text regular weight, removed dot separators, the sparkle icon and the italic serif, grouped list rows on shared surfaces, and gave empty states an action.
 
 Every list draws a person with the same `PersonRow` (tree, name, one line of detail, a value over its state at the far end, no chevron), and Water and the person page each open with one big number. Debug builds take launch options for opening a screen without tapping, for example `xcrun simctl launch booted com.jasonyan.forest -startTab water` or `-show island:Clubs` (`DebugLaunch` in `ForestApp.swift`).
+
+## Since 2026-11-30
+
+- **Calendar:** chats booked from Water are also written to the phone's calendar with EventKit (add-only access). That is Apple Calendar, and Google Calendar when that account is added to the phone. Forest cannot remove an event later.
+- **Contact details:** a person can have a phone number and an email; the message button on their page offers Message, Call and Email.
+- **Water this week** can take anyone by hand (the + button), whatever state their tree is in.
+- **Tab bar:** Forest, Chats, Water, Plant, as a floating bar of Liquid Glass.

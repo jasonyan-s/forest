@@ -15,13 +15,22 @@ struct ForestView: View {
     @State private var mapScale: CGFloat = 1
     @State private var confirmingReset = false
     @State private var mapOffset: CGSize = .zero
+    /// The pages pushed on top of the map. Held here so the app can open someone's page from anywhere.
+    @State private var path: [Route] = []
 
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     /// Tapping the search field is enough to open search: the leaf categories show before you type.
     private var searching: Bool { searchFocused || !typed.isEmpty }
 
+    /// Opens the page the app asked for (after planting a tree, or a debrief finished on another tab).
+    private func showAskedPerson() {
+        guard let id = app.showPerson else { return }
+        app.showPerson = nil
+        path = [.person(id)]
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     header
@@ -37,8 +46,6 @@ struct ForestView: View {
                                         zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale < 1.5 ? 1.6 : ForestMap.maxScale } })
                         }
                     }
-                    // What the four trees mean, at the top with the rest of the page's key, where you read before you look at the map.
-                    if !searching { Legend().frame(maxWidth: .infinity) }
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 8)
@@ -59,6 +66,8 @@ struct ForestView: View {
                         .scrollDismissesKeyboard(.immediately)
                 } else {
                     ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { namingIsland = true }
+                        // What the four trees mean sits behind an info button in the corner, out of the way of the map.
+                        .overlay(alignment: .bottomTrailing) { LegendInfo().padding(.trailing, Theme.gutter).padding(.bottom, 2) }
                 }
             }
             .tabBarSpace()
@@ -70,6 +79,8 @@ struct ForestView: View {
             .background(Backdrop(color: Theme.mapGround))
             .toolbar(.hidden, for: .navigationBar)
             .forestRoutes(zoom: zoomSpace)
+            .onAppear { showAskedPerson() }
+            .onChange(of: app.showPerson) { showAskedPerson() }
             .sheet(isPresented: $namingIsland) { NewIslandSheet() }
             .sheet(isPresented: $showingHello) { HelloView() }
         }
@@ -86,7 +97,7 @@ struct ForestView: View {
                     let thirsty = store.needWater.count
                     if thirsty > 0 {
                         Button { app.tab = .water } label: {
-                            Text("\(thirsty) \(thirsty == 1 ? "needs" : "need") water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.water)
+                            Text("\(thirsty) \(thirsty == 1 ? "needs" : "need") water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.alert)
                                 .tapArea(horizontal: 8, vertical: 14)
                         }
                         .buttonStyle(.plain)
@@ -224,22 +235,36 @@ struct IslandLabel: View {
     }
 }
 
-struct Legend: View {
+/// What the four tree states mean, behind an info button. Closed it is a small round "i"; open it is a plain
+/// box listing the states, which does not look like something to press.
+struct LegendInfo: View {
+    @State private var open = false
+
     var body: some View {
-        // Always one line. It stays at the standard text size so the four words fit a phone's width,
-        // and on a narrower screen the words shrink a little. It must never be wider than the space
-        // it is given: a legend that insists on its full width pushes its whole page past the screen's edges.
-        HStack(spacing: 10) {
-            ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
-                HStack(spacing: 3) {
-                    TreeView(health: h, width: 16)
-                    Text(h.title).style(.caption, Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(alignment: .trailing, spacing: 8) {
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
+                        HStack(spacing: 8) {
+                            TreeView(health: h, width: 22)
+                            Text(h.title).style(.footnote)
+                        }
+                    }
                 }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .lift(.pill)
+                .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                .accessibilityElement(children: .combine)
             }
+            Button { Haptic.pick(); withAnimation(.snappy) { open.toggle() } } label: {
+                Image(systemName: open ? "xmark" : "info").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(open ? "Hide what the trees mean" : "What the trees mean")
         }
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(Theme.surface, in: Capsule())
-        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 
@@ -269,7 +294,9 @@ struct IslandView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         // One line each, shrinking to fit: beside three buttons a long name at a large text size would break mid-word.
                         Text(island.name).style(.title).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(store.waterLine(for: people)).style(.subhead, Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(store.waterLine(for: people))
+                            .style(.subhead, people.contains { store.health(of: $0).needsWater } ? Theme.alert : Theme.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     Spacer()
                     ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
@@ -298,7 +325,6 @@ struct IslandView: View {
                 }
 
                 VStack(spacing: 8) {
-                    Legend()
                     // Zoomed in, the island is wider than its panel, so the panel scrolls both ways and no tree is out of reach.
                     ScrollView([.horizontal, .vertical], showsIndicators: false) {
                         IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name, $0.treeKind, $0.leafKinds) }, width: 290, selected: selected) { id in
@@ -314,6 +340,7 @@ struct IslandView: View {
                     // The island's ground runs to the screen's edges, like the map it came from.
                     .padding(.horizontal, -Theme.gutter)
                     .zIndex(-1)
+                    .overlay(alignment: .bottomTrailing) { LegendInfo() }
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {

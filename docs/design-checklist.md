@@ -124,3 +124,16 @@ UX laws
 - **A header title never breaks mid-word.** A title beside buttons is one line and shrinks to fit ("Recruiting" wrapped to "Recruitin / g" at a larger text size).
 - **A map page is one colour edge to edge.** The island page has no box round the island; the whole page is the map's green, like Forest and Paths. A box of one colour inside a page of another leaves a band at the sides.
 - **Check transitions frame by frame, not only the screens at rest.** While an island zooms open, the page underneath shrinks and whatever is behind it shows round the edges; it was the system's white. `Backdrop` paints the window and navigation stack the map's green.
+
+## Feedback round (Jason, 2026-11-30)
+
+- **One list of talking points** in Plan ahead; what you take shows on a **Next chat card** on the person's page, not as tags on leaf cards.
+- **The legend is behind an info button**, bottom right of the map and of an island. (It was a pill at the top; Jason: it looked like a button.)
+- **"N need water" is red** (`Theme.alert`), as is a needed field's star. Red no longer means only "record".
+- **A needed field carries a red star**; the main button stays dim until they are filled.
+- **A row of counts never shows a zero.** "0 chats, 0 leaves, 0 to do" on a new tree said nothing and opened nothing.
+- **A value never stands alone without its sentence.** "Design club mixer" became "Met at Design club mixer".
+- **A pinch must never open what is under the fingers.** Drag and pinch on the map are one high-priority gesture.
+- **Every pushed page goes back with a swipe from the left edge.**
+- **The tab bar is a floating bar of Liquid Glass**; Water stays in the exact middle.
+- See also `ios-native-design.md` for the iOS Native Design guide and where Forest does and does not meet it.

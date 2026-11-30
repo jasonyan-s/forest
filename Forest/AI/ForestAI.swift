@@ -206,7 +206,7 @@ enum ForestAI {
                 let session = LanguageModelSession(instructions: prepInstructions)
                 let prompt = "Next conversation is with \(person.firstName).\n\nNotes:\n\(notes)"
                 let r = try await session.respond(to: prompt, generating: FMPrep.self).content
-                let topics = r.topics.map { PrepTopic(title: $0.title.clean, reason: $0.reason.clean, category: $0.category.category) }
+                let topics = r.topics.map { PrepTopic(title: $0.title.clean, reason: $0.reason.clean.withoutCategoryNote, category: $0.category.category) }
                     .filter { !$0.title.isEmpty && !$0.reason.isEmpty }
                 if !topics.isEmpty {
                     lastSource = "Apple Intelligence (on device)"
@@ -226,6 +226,12 @@ enum ForestAI {
 }
 
 extension String {
+    /// Without a trailing "Category: tech", which the model sometimes copies in from the notes it was given.
+    var withoutCategoryNote: String {
+        replacingOccurrences(of: #"\s*\(?Category:\s*[A-Za-z ]+\)?\.?\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Trimmed, with model-style em dashes replaced.
     var clean: String {
         replacingOccurrences(of: " — ", with: ", ").replacingOccurrences(of: "—", with: ", ")

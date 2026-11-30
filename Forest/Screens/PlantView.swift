@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 05 · Plant a new tree: add someone in a few taps, with a spoken first leaf if you like.
+// 05 · Plant a new tree: add someone in a few taps, with a first leaf if you like.
 // Given someone who is already in the forest, the same form edits them.
 
 struct PlantView: View {
@@ -18,9 +18,9 @@ struct PlantView: View {
     @State private var islandID: UUID?
     @State private var closeness: Closeness = .justMet
     @State private var firstLeaf = ""
-    @State private var recorder = SpeechRecorder()
+    @State private var phone = ""
+    @State private var email = ""
     @State private var planting = false
-    @State private var micProblem: String?
 
     private var firstName: String { name.split(separator: " ").first.map(String.init) ?? "" }
 
@@ -32,34 +32,43 @@ struct PlantView: View {
                     Text(editing.map { "Edit \($0.firstName)" } ?? "Plant a new tree").style(.title).lineLimit(1).minimumScaleFactor(0.7)
                 }
 
-                field("Name") {
+                field("Name", required: true) {
                     TextField("", text: $name).textContentType(.name).autocorrectionDisabled()
                 }
-                field("What they do") {
+                field("What they do", required: true) {
                     TextField("", text: $role)
                 }
-                field("Where you met") {
+                field("Where you met", required: true) {
                     TextField("", text: $met)
                 }
+                field("Phone") {
+                    TextField("", text: $phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                }
+                field("Email") {
+                    TextField("", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                }
+                // Who introduced you is picked from the people already in your forest, or left as no one.
                 VStack(alignment: .leading, spacing: 8) {
-                    field("Introduced by") {
-                        TextField("", text: $introducedBy).textContentType(.name).autocorrectionDisabled()
-                    }
-                    // People already in the forest whose names match. Picking one fills in the full name,
-                    // which is what links the new tree to theirs on Paths.
-                    let typed = introducedBy.trimmingCharacters(in: .whitespaces)
-                    let matches = typed.isEmpty ? [] : store.people
-                        .filter { $0.name.localizedCaseInsensitiveContains(typed) && $0.name.caseInsensitiveCompare(typed) != .orderedSame }
-                        .sorted { $0.name < $1.name }.prefix(4)
-                    if !matches.isEmpty {
-                        FlowLayout(spacing: 8) {
-                            ForEach(Array(matches)) { person in
-                                Chip(title: person.name, leading: AnyView(TreeView(health: store.health(of: person), kind: person.treeKind, width: 16))) {
-                                    introducedBy = person.name
-                                }
-                            }
+                    Text("Introduced by").style(.footnote, Theme.secondary)
+                    Menu {
+                        Picker("Introduced by", selection: $introducedBy) {
+                            Text("No one").tag("")
+                            ForEach(introducers, id: \.self) { Text($0).tag($0) }
                         }
+                    } label: {
+                        HStack {
+                            Text(introducedBy.isEmpty ? "No one" : introducedBy)
+                                .font(TextStyle.callout.font).foregroundStyle(introducedBy.isEmpty ? Theme.secondary : Theme.ink)
+                            Spacer()
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        }
+                        .padding(.horizontal, 12).frame(minHeight: 36)
+                        .fieldFill()
+                        .tapArea(vertical: 4)
                     }
+                    .accessibilityLabel("Introduced by")
+                    .accessibilityValue(introducedBy.isEmpty ? "No one" : introducedBy)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -92,25 +101,11 @@ struct PlantView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("First leaf").style(.footnote, Theme.secondary)
-                        HStack(alignment: .center, spacing: 8) {
-                            TextField("", text: recorder.isRecording ? .constant(recorder.transcript) : $firstLeaf, axis: .vertical)
-                                .font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1...5)
-                                .accessibilityLabel("First leaf")
-                            Button { toggleMic() } label: {
-                                Image(systemName: recorder.isRecording ? "stop.fill" : "mic").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.onAccent)
-                                    .frame(width: 28, height: 28).background(Theme.record, in: Circle())
-                                    .frame(width: 40, height: 36)
-                                    .tapArea(horizontal: 2, vertical: 4)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(recorder.isRecording ? "Stop recording" : "Record first leaf")
-                        }
-                        .padding(.leading, 12).padding(.trailing, 2)
-                        .fieldFill()
-                        // Why the microphone did nothing, when it did nothing.
-                        if let problem = micProblem ?? recorder.errorMessage {
-                            Text(problem).style(.footnote, Theme.record)
-                        }
+                        TextField("", text: $firstLeaf, axis: .vertical)
+                            .font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1...5)
+                            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 36)
+                            .fieldFill()
+                            .accessibilityLabel("First leaf")
                     }
                 }
             }
@@ -119,8 +114,10 @@ struct PlantView: View {
             .padding(.top, editing == nil ? 0 : 22)
         }
         .background(Theme.paper)
+        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            let ready = !firstName.isEmpty && !planting
+            // Name, what they do and where you met are needed (the ones with a red star); the rest can wait.
+            let ready = !name.tidied.isEmpty && !role.tidied.isEmpty && !met.tidied.isEmpty && !planting
             BigButton(title: editing != nil ? "Save changes" : firstName.isEmpty ? "Plant a tree" : "Plant \(firstName)'s tree") {
                 if editing != nil { saveEdits() } else { plant() }
             }
@@ -130,6 +127,7 @@ struct PlantView: View {
         .onAppear {
             if let editing {
                 name = editing.name; role = editing.role; met = editing.met; introducedBy = editing.introducedBy
+                phone = editing.phone ?? ""; email = editing.email ?? ""
                 islandID = editing.islandID; closeness = editing.closeness; cadence = editing.cadenceDays; tree = editing.treeKind
             } else if islandID == nil {
                 // Started from an island's own page, the form opens on that island.
@@ -141,34 +139,28 @@ struct PlantView: View {
                 tree = TreeKind.allCases.randomElement() ?? .oak
             }
         }
-        .onDisappear { recorder.stop() }
-        // If recording stops on its own (an error, or the three-minute limit), keep what was heard.
-        .onChange(of: recorder.isRecording) { _, recording in
-            if !recording, !recorder.transcript.isEmpty { firstLeaf = recorder.transcript }
-        }
     }
 
-    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+    /// Everyone who could have introduced this person: the forest by name, without the person themself.
+    /// A name typed before introducers were picked from a list is kept as a choice so editing does not lose it.
+    private var introducers: [String] {
+        var names = store.people.filter { $0.id != editing?.id }.map(\.name).sorted()
+        if !introducedBy.isEmpty, !names.contains(introducedBy) { names.insert(introducedBy, at: 0) }
+        return names
+    }
+
+    /// A labelled field. A needed one carries a red star after its label.
+    private func field(_ label: String, required: Bool = false, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label).style(.footnote, Theme.secondary)
+            HStack(spacing: 3) {
+                Text(label).style(.footnote, Theme.secondary)
+                if required { Text("*").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.record).accessibilityLabel("needed") }
+            }
             content()
                 .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).frame(minHeight: 36)
                 .fieldFill()
                 .accessibilityLabel(label)
-        }
-    }
-
-    private func toggleMic() {
-        if recorder.isRecording {
-            recorder.stop()
-            if !recorder.transcript.isEmpty { firstLeaf = recorder.transcript }
-        } else {
-            micProblem = nil
-            Task {
-                if await recorder.requestAccess() { recorder.start() }
-                else { micProblem = "Forest can't use the microphone. Allow it in Settings, or type instead." }
-            }
         }
     }
 
@@ -178,6 +170,8 @@ struct PlantView: View {
         person.role = role.tidied
         person.met = met
         person.introducedBy = introducedBy.tidied
+        person.phone = phone.tidied.isEmpty ? nil : phone.tidied
+        person.email = email.tidied.isEmpty ? nil : email.tidied
         person.islandID = islandID
         person.closeness = closeness
         person.cadenceDays = cadence
@@ -189,12 +183,12 @@ struct PlantView: View {
 
     private func plant() {
         guard let islandID else { return }
-        if recorder.isRecording { toggleMic() }
         planting = true
         // A new tree starts on its island's rhythm: every two weeks for friends, monthly for school and work.
         let person = Person(name: name.tidied, role: role.tidied, islandID: islandID, closeness: closeness,
                             cadenceDays: store.island(islandID)?.kind.rhythmDays ?? 28, met: met,
-                            introducedBy: introducedBy.tidied, tree: tree)
+                            introducedBy: introducedBy.tidied, tree: tree,
+                            phone: phone.tidied.isEmpty ? nil : phone.tidied, email: email.tidied.isEmpty ? nil : email.tidied)
         let note = firstLeaf.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             var leaf: Leaf?
@@ -209,6 +203,8 @@ struct PlantView: View {
             let before = store.moment()
             store.plant(person, firstLeaf: leaf)
             dismiss()
+            // Land on the new person's page, where the tree and its first leaf are.
+            app.open(person: person.id)
             app.confirm("\(person.firstName)'s tree is planted", health: store.health(of: person), kind: person.treeKind) { [store] in store.restore(before) }
         }
     }

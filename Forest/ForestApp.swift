@@ -23,7 +23,7 @@ struct ForestApp: App {
     }
 }
 
-enum Tab: Hashable { case forest, chats, water, plant, paths }
+enum Tab: Hashable { case forest, chats, water, plant }
 
 /// Pushes inside any tab.
 enum Route: Hashable {
@@ -52,6 +52,17 @@ final class AppState {
     var plantName: String?
     /// The confirmation showing at the bottom of the screen, if any.
     var toast: Toast?
+    /// Whose page is on screen right now, if anyone's.
+    var viewingPerson: UUID?
+    /// Set to send the app to someone's page: the Forest tab picks it up and opens it.
+    var showPerson: UUID?
+
+    /// Lands on a person's page, wherever you are. Used after planting a tree or finishing a debrief somewhere else.
+    func open(person id: UUID) {
+        guard viewingPerson != id else { return }
+        showPerson = id
+        tab = .forest
+    }
 
     /// Says what just happened: a line of text, the tree if there is one, and Undo if it can be taken back.
     /// A save also gives a tap you can feel; a delete has already given its own.
@@ -85,7 +96,6 @@ struct RootView: View {
             case .forest: ForestView()
             case .chats: ChatsView()
             case .water: WaterView()
-            case .paths: PathsView()
             case .plant: ForestView()
             }
         }
@@ -145,7 +155,6 @@ enum DebugLaunch {
         switch value("-startTab") {
         case "chats": .chats
         case "water": .water
-        case "paths": .paths
         default: nil
         }
     }
@@ -208,19 +217,22 @@ struct TabBar: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
+        // Water stays in the exact middle: two tabs share the space to its left, one has the space to its right.
         HStack(alignment: .bottom, spacing: 0) {
-            item(.forest, "Forest", "icon-forest")
-            item(.chats, "Chats", nil, system: "bubble.left")
-            water
+            HStack(alignment: .bottom, spacing: 0) {
+                item(.forest, "Forest", "icon-forest")
+                item(.chats, "Chats", nil, system: "bubble.left")
+            }
+            .frame(maxWidth: .infinity)
+            water.frame(width: 96)
             item(.plant, "Plant", "icon-sprout")
-            item(.paths, "Paths", "icon-paths")
         }
-        .padding(.top, 8)
-        .padding(.horizontal, 8)
+        .padding(.top, 8).padding(.bottom, 8)
+        .padding(.horizontal, 10)
         .animation(.snappy(duration: 0.2), value: app.tab)
-        .background {
-            Rectangle().fill(Theme.surface).shadow(color: Theme.ink.opacity(0.06), radius: 8, y: -2).ignoresSafeArea(edges: .bottom)
-        }
+        // The bar floats: a capsule of the system's Liquid Glass, inset from the screen's edges, with the page showing through.
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .padding(.horizontal, 16)
         .frame(height: TabBar.reserved, alignment: .bottom)
     }
 
