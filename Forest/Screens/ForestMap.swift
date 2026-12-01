@@ -1,19 +1,39 @@
 import SwiftUI
 
-/// The forest as a world rather than a grid: the islands sit in one loose group, and you pinch
-/// to zoom and drag to pan. At 1× the whole world fits the space it is given, and it can still be
-/// dragged a little way. Past the edge the map keeps following the finger, less and less, and springs
-/// back when you let go. The world is not clipped to its space: islands drift under the header.
+/// The forest as a world you move around in, the way a park-building game lets you move over its islands.
+/// It opens zoomed in, with the biggest island filling a good part of the screen and its neighbours running
+/// off the edges. Drag to move over it (a flick glides on a little), pinch to zoom about the spot between
+/// your fingers, and pinch all the way out to see every island at once. Past the edge the map keeps following
+/// the finger, less and less, and springs back when you let go. The world is not clipped: islands drift under the header.
 struct ForestMap: View {
     @Environment(ForestStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var zoomSpace: Namespace.ID
     @Binding var scale: CGFloat
     @Binding var offset: CGSize
+    /// False until the map has picked its opening zoom. Held by the page, so coming back from an island or a search
+    /// keeps the view you left. A caller that sets the zoom itself (the frame-rate test) leaves this out.
+    @Binding var framed: Bool
     /// Leave out where there is nothing to add an island to, and the button is not shown.
     var onNewIsland: (() -> Void)?
 
+    init(zoomSpace: Namespace.ID, scale: Binding<CGFloat>, offset: Binding<CGSize>, framed: Binding<Bool> = .constant(true),
+         onNewIsland: (() -> Void)? = nil) {
+        self.zoomSpace = zoomSpace
+        _scale = scale
+        _offset = offset
+        _framed = framed
+        self.onNewIsland = onNewIsland
+        // Trees start laid out at the zoom the map opens at, so a map that comes back zoomed in is sharp from its first frame.
+        _drawn = State(initialValue: scale.wrappedValue)
+        _settlingTo = State(initialValue: scale.wrappedValue)
+    }
+
     @GestureState private var pinch: CGFloat = 1
+    /// Where the pinch started, in the map's own space. The zoom holds this spot still under the fingers.
+    @GestureState private var pinchAt: CGPoint?
+    /// True from a pinch until just after it ends, so the drag that came with it does not fling the map.
+    @State private var pinching = false
     /// Reset with a spring, so a map pulled past its edge eases back instead of jumping.
     @GestureState(resetTransaction: Transaction(animation: ForestMap.settle)) private var drag: CGSize = .zero
     /// The island you are holding, if any. Hold one for a moment and it lifts; then a drag moves that island
@@ -30,13 +50,17 @@ struct ForestMap: View {
     @State private var settlingTo: CGFloat = 1
     @State private var moved = 0
 
-    static let maxScale: CGFloat = 2.4
+    static let maxScale: CGFloat = 3.2
+    /// How much of the screen's width the biggest island takes when the map first opens.
+    private static let opening: CGFloat = 0.72
     /// How the map comes to rest: after a pull past the edge, and when a pinch ends out of bounds.
-    private static let settle = Animation.spring(response: 0.4, dampingFraction: 0.82)
+    private static let settle = Animation.spring(response: 0.5, dampingFraction: 0.86)
 
     private struct Slot {
         var centre: CGPoint
         var width: CGFloat
+        /// The zoom the islands were packed for, and the one the map opens at. Labels are full size from here up.
+        var home: CGFloat = 1
     }
 
     /// Layouts already worked out, by screen size and forest. Shared by every map, so the work is not
@@ -59,7 +83,8 @@ struct ForestMap: View {
             let live = min(max(scale * pinch, 1), Self.maxScale)
             // A drag pans the map, unless an island is lifted: then the map holds still and the island moves.
             let pan = lifted == nil ? drag : .zero
-            let shift = banded(CGSize(width: offset.width + pan.width, height: offset.height + pan.height), at: live, in: size)
+            let held = anchored(offset, from: scale, to: live, about: pinchAt, in: size)
+            let shift = banded(CGSize(width: held.width + pan.width, height: held.height + pan.height), at: live, in: size)
             let plan = plan(in: size)
             let slots = Self.layouts[plan.key] ?? shown
 
@@ -71,7 +96,9 @@ struct ForestMap: View {
                     // An island you have moved sits where you left it; the rest sit where the map put them.
                     let placed = slots[index]
                     let slot = Slot(centre: island.spotX.flatMap { x in island.spotY.map { CGPoint(x: x * size.width, y: $0 * size.height) } } ?? placed.centre,
-                                    width: placed.width)
+                                    width: placed.width, home: placed.home)
+                    // Zoomed out past the opening zoom, the name shrinks with its island so it does not cover the neighbours.
+                    let labelScale = min(1, max(0.5, live / max(slot.home, 1)))
                     let held = lifted == island.id
                     let width = slot.width * live
                     let count = store.people(on: island).count
@@ -85,7 +112,7 @@ struct ForestMap: View {
                             VStack(spacing: -6) {
                                 IslandTrees(island: island, width: laidOut).equatable()
                                     .scaleEffect(stretch, anchor: .bottom)
-                                IslandLabel(name: island.name, count: count)
+                                IslandLabel(name: island.name, count: count).scaleEffect(labelScale, anchor: .top)
                             }
                             // The tile grows upward from its bottom edge; this keeps the whole cell centred on its spot.
                             .offset(y: IslandTile.height(width: laidOut, count: count) * (stretch - 1) / 2)
@@ -154,23 +181,36 @@ struct ForestMap: View {
                 DragGesture(minimumDistance: 8)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        // Inside its bounds the map stays where the finger left it; pulled past them, it springs back to the edge.
+                        var move = value.translation
+                        // A flick carries the map on a little way; a slow drag stops where the finger does.
+                        if !pinching, !reduceMotion {
+                            let glide = CGSize(width: value.predictedEndTranslation.width - move.width, height: value.predictedEndTranslation.height - move.height)
+                            if hypot(glide.width, glide.height) > 24 { move.width += glide.width; move.height += glide.height }
+                        }
+                        // Inside its bounds the map stays where it lands; pulled past them, it springs back to the edge.
                         withAnimation(Self.settle) {
-                            offset = clamped(CGSize(width: offset.width + value.translation.width, height: offset.height + value.translation.height), at: scale, in: size)
+                            offset = clamped(CGSize(width: offset.width + move.width, height: offset.height + move.height), at: scale, in: size)
                         }
                     }
                 .simultaneously(with:
                 MagnifyGesture()
                     .updating($pinch) { value, state, _ in state = value.magnification }
+                    .updating($pinchAt) { value, state, _ in state = value.startLocation }
+                    .onChanged { _ in pinching = true }
                     .onEnded { value in
                         let next = min(max(scale * value.magnification, 1), Self.maxScale)
+                        // The spot between the fingers stays where it was, so the pan moves with the zoom.
+                        let landed = anchored(offset, from: scale, to: next, about: value.startLocation, in: size)
                         // Only when the pinch really changes the scale; otherwise nothing clears the flag and the next + tap is ignored.
                         scaleSetByPinch = next != scale
                         // The zoom is already where the fingers left it, so only the pan eases back into bounds.
                         scale = next
                         withAnimation(Self.settle) {
-                            offset = clamped(offset, at: next, in: size)
+                            // Pinched all the way out, the whole forest comes to the middle: that view is for seeing everything.
+                            offset = next <= 1.02 ? .zero : clamped(landed, at: next, in: size)
                         }
+                        // Cleared a moment later: the drag that came with this pinch ends in the same instant and must still see it.
+                        Task { @MainActor in pinching = false }
                     }
                 ),
                 // Off while an island is lifted, so the lifted island's own drag is the only thing following the finger.
@@ -195,14 +235,16 @@ struct ForestMap: View {
             // Working out where the islands go takes a moment for a big forest. It happens off the main thread,
             // so the page answers at once and the islands settle into place when the answer arrives.
             .task(id: plan.key) {
-                if let known = Self.layouts[plan.key] { shown = known; await startBobbing(); return }
-                let spots = await Task.detached(priority: .userInitiated) {
-                    IslandCluster.place(people: plan.people, labels: plan.labels, in: plan.area)
+                if let known = Self.layouts[plan.key] { frame(known, in: plan.area); shown = known; await startBobbing(); return }
+                let opening = Self.opening, most = Self.maxScale
+                let packed = await Task.detached(priority: .userInitiated) {
+                    IslandCluster.arrange(people: plan.people, labels: plan.labels, in: plan.area, opening: opening, most: most)
                 }.value
                 guard !Task.isCancelled else { return }
-                let fresh = spots.map { Slot(centre: $0.centre, width: $0.width) }
+                let fresh = packed.spots.map { Slot(centre: $0.centre, width: $0.width, home: packed.zoom) }
                 if Self.layouts.count > 12 { Self.layouts.removeAll() }
                 Self.layouts[plan.key] = fresh
+                frame(fresh, in: plan.area)
                 // The first time, the islands fade in at their places: nothing slides in from anywhere.
                 // After that (an island added or removed) the others glide to their new places.
                 withAnimation(shown.isEmpty || reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.5, dampingFraction: 0.82)) { shown = fresh }
@@ -244,9 +286,32 @@ struct ForestMap: View {
         return ("\(size.width)x\(size.height):\(people):\(labels)", people, labels, area)
     }
 
-    /// How far apart islands move as you zoom. Less than the zoom itself, so islands grow
-    /// faster than the space between them and a zoomed view stays full.
-    private func spread(_ scale: CGFloat) -> CGFloat { 1 + (scale - 1) * 0.6 }
+    /// How far apart islands move as you zoom: exactly as much as they grow, so zooming is like moving closer
+    /// to one fixed world and no island ever grows into its neighbour.
+    private func spread(_ scale: CGFloat) -> CGFloat { scale }
+
+    /// The zoom the map opens at: the biggest island takes a good part of the screen's width. Done once, before the
+    /// islands first show, and without animation, so they fade in already at that size.
+    private func frame(_ slots: [Slot], in area: CGRect) {
+        guard !framed, let home = slots.first?.home else { return }
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            framed = true
+            scaleSetByPinch = home != scale
+            scale = home; offset = .zero
+            drawn = home; settlingTo = home; moved = 0
+        }
+    }
+
+    /// The pan that keeps one spot of the map still while the zoom goes from one scale to another.
+    /// With no spot given the zoom is about the middle of the map, as before.
+    private func anchored(_ offset: CGSize, from old: CGFloat, to new: CGFloat, about spot: CGPoint?, in size: CGSize) -> CGSize {
+        guard let spot, old > 0, abs(new - old) > 0.0001 else { return offset }
+        let ratio = spread(new) / spread(old)
+        return CGSize(width: (spot.x - size.width / 2) * (1 - ratio) + offset.width * ratio,
+                      height: (spot.y - size.height / 2) * (1 - ratio) + offset.height * ratio)
+    }
 
     /// A 1× point moved to where it shows at the current zoom and pan (zooming about the centre).
     private func place(_ p: CGPoint, at scale: CGFloat, shift: CGSize, in size: CGSize) -> CGPoint {
@@ -265,10 +330,8 @@ struct ForestMap: View {
     /// with a little room to spare. Zoomed all the way out there is still some room, so a drag always moves the map.
     private func reach(at scale: CGFloat, in size: CGSize) -> CGSize {
         let spread = spread(scale)
-        // Islands grow faster than they spread, so the edge ones need extra room to come fully on screen.
-        let extra = size.width * 0.22 * (scale - spread) + 20
-        return CGSize(width: max(size.width * (spread - 1) / 2 + extra, size.width * 0.2),
-                      height: max(size.height * (spread - 1) / 2 + extra, size.height * 0.2))
+        return CGSize(width: max(size.width * (spread - 1) / 2 + 20, size.width * 0.2),
+                      height: max(size.height * (spread - 1) / 2 + 20, size.height * 0.2))
     }
 
     /// Where the map rests: the pan held inside its reach.

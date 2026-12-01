@@ -1,6 +1,7 @@
 import Foundation
 
-/// Realistic starting data: a Penn sophomore recruiting for software engineering internships.
+/// Realistic starting data: a Penn sophomore in computer science, recruiting for software engineering internships.
+/// 150 people on 13 islands: the 18 written out here, whom the demo's flows lean on, and 132 more from `SampleNetwork`.
 /// Dates are relative to today so the trees look the same whenever the app is first opened.
 enum SampleData {
     static func make() -> (islands: [Island], people: [Person], chats: [Chat]) {
@@ -104,11 +105,66 @@ enum SampleData {
             Leaf(category: .tech, topic: "Open source", text: "Start with a docs fix so you learn the review process.", date: ago(8)),
         ])
 
-        // Coming up: a study group with Kenji in four days.
-        if let kenji = people.first(where: { $0.name == "Kenji Watanabe" }) {
-            chats.append(Chat(personID: kenji.id, date: Date().addingTimeInterval(4 * 86_400), kind: "Study group", place: "Levine Hall"))
+        // The wider network: 132 more people, on these five islands and eight new ones. The table is in `SampleNetwork`.
+        var byKey = ["recruiting": recruiting, "classes": classes, "work": work, "travel": travel, "clubs": clubs]
+        var newIslands: [Island] = []
+        var trees: [String: [TreeKind]] = [:], planted: [String: Int] = [:]
+        for entry in SampleNetwork.islands {
+            trees[entry.key] = entry.trees
+            if byKey[entry.key] == nil {
+                let island = Island(name: entry.name, kind: entry.kind)
+                byKey[entry.key] = island
+                newIslands.append(island)
+            }
+        }
+        let closenessCodes: [String: Closeness] = ["j": .justMet, "k": .knowABit, "f": .friendly, "c": .close, "m": .mentor]
+        var friendNumber = 0
+        for line in SampleNetwork.rows.split(separator: "\n") {
+            let field = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard field.count == 11, let island = byKey[field[0]] else { continue }
+            let quiet = Double(field[5])
+            // A second leaf is from an earlier chat, three weeks before the last one.
+            let leaves: [Leaf] = field[10].components(separatedBy: ";;").enumerated().compactMap { index, raw in
+                let part = raw.components(separatedBy: "~").map { $0.trimmingCharacters(in: .whitespaces) }
+                guard part.count >= 3, let category = LeafCategory(rawValue: part[0]) else { return nil }
+                return Leaf(category: category, topic: part[1], text: part[2], date: ago((quiet ?? 0) + Double(index) * 21),
+                            todos: part.count > 3 && !part[3].isEmpty ? [Todo(text: part[3])] : [])
+            }
+            let kind = field[6].isEmpty ? "Coffee" : field[6]
+            let person = add(field[1], field[2], island, cadence: Int(field[4]) ?? 28, quiet: quiet, closeness: closenessCodes[field[3]] ?? .knowABit,
+                             kind: kind, place: field[7], met: field[8], introducedBy: field[9], leaves: leaves)
+            let at = people.count - 1
+            if let quiet, leaves.count > 1 {
+                chats[chats.count - 1].leafCount = 1
+                chats.append(Chat(personID: person.id, date: ago(quiet + 21), kind: kind, place: field[7], debriefed: true, leafCount: 1))
+                people[at].created = ago(quiet + 51)
+            }
+            // Each island has its own few kinds of tree, taken in turn.
+            if let kinds = trees[field[0]], !kinds.isEmpty {
+                people[at].tree = kinds[planted[field[0], default: 0] % kinds.count]
+                planted[field[0], default: 0] += 1
+            }
+            // A way to reach them: a number for friends and family, an address for everyone else. Neither is real
+            // (555-01xx numbers are kept for fiction, and example.com receives no mail).
+            if island.kind == .friends {
+                friendNumber += 1
+                people[at].phone = String(format: "(215) 555-01%02d", friendNumber % 100)
+            } else {
+                let words = field[1].folding(options: .diacriticInsensitive, locale: nil).lowercased()
+                    .split(separator: " ").map { $0.filter(\.isLetter) }.filter { !$0.isEmpty }
+                people[at].email = words.joined(separator: ".") + "@example.com"
+            }
         }
 
-        return ([recruiting, classes, work, travel, clubs], people, chats)
+        // Coming up: a study group with Kenji in four days, office hours tomorrow, and a coffee in two days.
+        func comingUp(_ name: String, in days: Double, _ kind: String, _ place: String) {
+            guard let person = people.first(where: { $0.name == name }) else { return }
+            chats.append(Chat(personID: person.id, date: Date().addingTimeInterval(days * 86_400), kind: kind, place: place))
+        }
+        comingUp("Kenji Watanabe", in: 4, "Study group", "Levine Hall")
+        comingUp("Ananya Krishnan", in: 1, "Office hours", "Amy Gutmann Hall")
+        comingUp("Zoe Martinez", in: 2, "Coffee", "Elixr Coffee")
+
+        return ([recruiting, classes, work, travel, clubs] + newIslands, people, chats)
     }
 }

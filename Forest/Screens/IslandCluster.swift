@@ -53,6 +53,28 @@ enum IslandCluster {
         }
     }
 
+    /// The islands packed for the zoom the map opens at, with that zoom.
+    ///
+    /// Name labels stay the same size at every zoom, so a group packed for the zoomed-out view is held apart by
+    /// its labels and has wide gaps once you zoom in. This packs it as it will be seen most: it finds the zoom at
+    /// which the biggest island takes `opening` of the map's width, packs the islands in a map that much bigger
+    /// (where the labels are small beside them), and brings the result back to 1×.
+    static func arrange(people: [Int], labels: [CGFloat], in area: CGRect, opening: CGFloat, most: CGFloat) -> (spots: [Spot], zoom: CGFloat) {
+        var spots = place(people: people, labels: labels, in: area)
+        var zoom: CGFloat = 1
+        for _ in 0..<2 {
+            guard let widest = spots.map(\.width).max(), widest > 0 else { break }
+            let next = min(max(area.width * opening / widest, 1), most)
+            guard abs(next - zoom) > 0.03 else { break }
+            zoom = next
+            let big = CGRect(x: area.minX * zoom, y: area.minY * zoom, width: area.width * zoom, height: area.height * zoom)
+            spots = place(people: people, labels: labels, in: big).map {
+                Spot(centre: CGPoint(x: $0.centre.x / zoom, y: $0.centre.y / zoom), width: $0.width / zoom)
+            }
+        }
+        return (spots, zoom)
+    }
+
     // MARK: Packing
 
     private typealias Point = (x: Double, y: Double)

@@ -29,7 +29,11 @@ enum Theme {
 
     static let mapGround   = Color(light: 0xD4E6D0, dark: 0x18241B)   // soft green on the leaf hue (110°); was a light blue "water" in Figma
     static let mapShade    = Color(light: 0xBDD4B8, dark: 0x121C15)
-    static let meadow       = Color(light: 0xE6E8CF, dark: 0x26301F)
+    // An island is a slab of earth with grass on top: light grass, a darker fringe where it hangs over the edge, soil below.
+    static let meadow       = Color(light: 0xBFDD96, dark: 0x3F5A2E)
+    static let meadowEdge   = Color(light: 0x93C06C, dark: 0x304823)
+    static let soil         = Color(light: 0xB08A62, dark: 0x5A4632)
+    static let soilShade    = Color(light: 0x93704E, dark: 0x473726)
     static let shore        = Color(light: 0xD9CBA6, dark: 0x3A3826)
 
     static let healthy      = Color(light: 0x4E8A4A, dark: 0x6FB06A)

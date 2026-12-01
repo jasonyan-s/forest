@@ -351,19 +351,29 @@ struct IslandTile: View {
     private var n: Int { max(2, Int(Double(trees.count).squareRoot().rounded(.up))) }
     private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
     private var b: CGFloat { a * 0.5 }                      // half a cell, down
-    /// How deep the slab's edge is. Small islands, like the ones on Paths, pass a thinner one.
-    var thickness: CGFloat = 10
+    /// How deep the slab of earth under the grass is. Left out, it grows with the island (`depth`).
+    var thickness: CGFloat?
+    private var slab: CGFloat { thickness ?? Self.depth(width: width) }
+    /// The earth under an island: about a fourteenth of its width, and never thinner than 10 pt.
+    static func depth(width: CGFloat) -> CGFloat { max(10, width * 0.07) }
     private var treeWidth: CGFloat { min(a * 1.5, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
     /// The height a tile of this width takes with this many trees, for callers that need it before building one.
-    static func height(width: CGFloat, count: Int, thickness: CGFloat = 10) -> CGFloat {
+    static func height(width: CGFloat, count: Int, thickness: CGFloat? = nil) -> CGFloat {
         let n = max(2, Int(Double(count).squareRoot().rounded(.up)))
-        return min(width / CGFloat(2 * n) * 1.5, 110) * 0.95 + width / 2 + thickness
+        return min(width / CGFloat(2 * n) * 1.5, 110) * 0.95 + width / 2 + (thickness ?? depth(width: width))
     }
 
     /// The tile's full height, and how far down it the middle of the ground sits.
-    var height: CGFloat { headroom + width / 2 + thickness }
+    var height: CGFloat { headroom + width / 2 + slab }
     var groundMiddle: CGFloat { headroom + width / 4 }
+
+    /// The plot a tree stands on. A full island uses every plot in turn; on any other, the empty plots are spread
+    /// through the island, so it reads as a wood with clearings and not as a crowd at the back of an empty field.
+    private func plot(_ index: Int) -> (i: Int, j: Int) {
+        let cell = trees.count >= n * n ? index : index * n * n / max(trees.count, 1)
+        return (cell % n, cell / n)
+    }
 
     private func centre(_ i: Int, _ j: Int) -> CGPoint {
         CGPoint(x: width / 2 + CGFloat(i - j) * a, y: headroom + CGFloat(i + j + 1) * b)
@@ -374,11 +384,31 @@ struct IslandTile: View {
             Canvas { ctx, _ in
                 let top = CGPoint(x: width / 2, y: headroom), right = CGPoint(x: width, y: headroom + width / 4)
                 let bottom = CGPoint(x: width / 2, y: headroom + width / 2), left = CGPoint(x: 0, y: headroom + width / 4)
-                func quad(_ pts: [CGPoint]) -> Path { var p = Path(); p.addLines(pts); p.closeSubpath(); return p }
-                func down(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: p.y + thickness) }
-                ctx.fill(quad([left, bottom, down(bottom), down(left)]), with: .color(Theme.shore))
-                ctx.fill(quad([bottom, right, down(right), down(bottom)]), with: .color(Theme.shore.opacity(0.75)))
-                ctx.fill(quad([top, right, bottom, left]), with: .color(Theme.meadow))
+                // The ground is a diamond with its corners rounded off, so it reads as a piece of land and not a floor tile.
+                let corner = width * 0.07
+                var ground = Path()
+                ground.move(to: CGPoint(x: (top.x + right.x) / 2, y: (top.y + right.y) / 2))
+                ground.addArc(tangent1End: right, tangent2End: bottom, radius: corner)
+                ground.addArc(tangent1End: bottom, tangent2End: left, radius: corner)
+                ground.addArc(tangent1End: left, tangent2End: top, radius: corner)
+                ground.addArc(tangent1End: top, tangent2End: right, radius: corner)
+                ground.closeSubpath()
+                let edges = ground.boundingRect
+                /// The ground pushed straight down by `depth`: the same outline lower, joined to the one above by a band.
+                func slabPath(_ depth: CGFloat) -> Path {
+                    var p = ground.offsetBy(dx: 0, dy: depth)
+                    p.addRect(CGRect(x: edges.minX, y: left.y, width: edges.width, height: depth))
+                    return p
+                }
+                // Earth under the island, darker on the side away from the light.
+                ctx.fill(slabPath(slab), with: .color(Theme.soil))
+                ctx.drawLayer { layer in
+                    layer.clip(to: Path(CGRect(x: width / 2, y: 0, width: width / 2, height: height)))
+                    layer.fill(slabPath(slab), with: .color(Theme.soilShade))
+                }
+                // Grass hangs a little way over the earth, then the lit top.
+                ctx.fill(slabPath(slab * 0.3), with: .color(Theme.meadowEdge))
+                ctx.fill(ground, with: .color(Theme.meadow))
                 var grid = Path()
                 for k in 1..<n {
                     let t = CGFloat(k) / CGFloat(n)
@@ -387,12 +417,16 @@ struct IslandTile: View {
                     grid.move(to: CGPoint(x: top.x + (left.x - top.x) * t, y: top.y + (left.y - top.y) * t))
                     grid.addLine(to: CGPoint(x: right.x + (bottom.x - right.x) * t, y: right.y + (bottom.y - right.y) * t))
                 }
-                ctx.stroke(grid, with: .color(Theme.shore.opacity(0.5)), lineWidth: width < 100 ? 0.5 : 1)
+                // The plots, faint enough to read as mown lines in the grass.
+                ctx.drawLayer { layer in
+                    layer.clip(to: ground)
+                    layer.stroke(grid, with: .color(Theme.meadowEdge.opacity(0.45)), lineWidth: width < 100 ? 0.5 : 1)
+                }
             }
             .frame(width: width, height: height)
 
             ForEach(Array(trees.enumerated()), id: \.element.id) { index, tree in
-                let i = index % n, j = index / n
+                let (i, j) = plot(index)
                 let c = centre(i, j)
                 let h = treeWidth * 56 / 48
                 Button { onTap?(tree.id) } label: {

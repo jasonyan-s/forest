@@ -16,6 +16,7 @@ struct ForestView: View {
     @State private var confirmingReset = false
     @State private var mapOffset: CGSize = .zero
     @State private var legendOpen = false
+    @State private var mapFramed = false
     /// The pages pushed on top of the map. Held here so the app can open someone's page from anywhere.
     @State private var path: [Route] = []
 
@@ -62,7 +63,7 @@ struct ForestView: View {
                     ScrollView { results.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
                         .scrollDismissesKeyboard(.immediately)
                 } else {
-                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { namingIsland = true }
+                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset, framed: $mapFramed) { namingIsland = true }
                         // What the four trees mean sits behind an info button in the corner, out of the way of the map.
                         .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen).padding(.leading, Theme.gutter).padding(.bottom, 2) }
                 }
