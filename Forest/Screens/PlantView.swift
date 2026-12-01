@@ -21,6 +21,9 @@ struct PlantView: View {
     @State private var phone = ""
     @State private var email = ""
     @State private var planting = false
+    private enum Field { case name, role }
+    /// A new tree opens with the keyboard up on the first empty box, so you can start typing at once.
+    @FocusState private var focus: Field?
 
     private var firstName: String { name.split(separator: " ").first.map(String.init) ?? "" }
 
@@ -33,10 +36,10 @@ struct PlantView: View {
                 }
 
                 field("Name", required: true) {
-                    TextField("", text: $name).textContentType(.name).autocorrectionDisabled()
+                    TextField("", text: $name).textContentType(.name).autocorrectionDisabled().focused($focus, equals: .name)
                 }
                 field("What they do", required: true) {
-                    TextField("", text: $role)
+                    TextField("", text: $role).focused($focus, equals: .role)
                 }
                 field("Where you met", required: true) {
                     TextField("", text: $met)
@@ -102,8 +105,9 @@ struct PlantView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("First leaf").style(.footnote, Theme.secondary)
                         TextField("", text: $firstLeaf, axis: .vertical)
-                            .font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(1...5)
-                            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 36)
+                            // Three lines tall from the start: it is a place to write a sentence or two, not a one-word box.
+                            .font(TextStyle.callout.font).foregroundStyle(Theme.ink).lineLimit(3...6)
+                            .padding(.horizontal, 12).padding(.vertical, 10)
                             .fieldFill()
                             .accessibilityLabel("First leaf")
                     }
@@ -137,6 +141,8 @@ struct PlantView: View {
                 app.plantName = nil
                 // A new tree starts as a kind picked at random, so a forest planted without thinking about it is still mixed.
                 tree = TreeKind.allCases.randomElement() ?? .oak
+                // Editing someone leaves the keyboard down: you came to change one thing, and it may not be the name.
+                focus = name.isEmpty ? .name : .role
             }
         }
     }

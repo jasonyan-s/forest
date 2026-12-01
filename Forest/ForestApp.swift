@@ -150,6 +150,8 @@ enum DebugLaunch {
 
     /// `-holdToasts` keeps a confirmation up for a minute instead of a few seconds.
     static var holdsToasts: Bool { ProcessInfo.processInfo.arguments.contains("-holdToasts") }
+    /// `-fakeRecording` shows the recording screen without a microphone. The simulator cannot recognise speech, so this is the only way to see that screen there.
+    static var fakesRecording: Bool { ProcessInfo.processInfo.arguments.contains("-fakeRecording") }
 
     static var tab: Tab? {
         switch value("-startTab") {

@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The forest as a world rather than a grid: the islands sit in one loose group, and you pinch
-/// to zoom and drag to pan. At 1× the whole world fits the space it is given. The world is
-/// not clipped to that space: zoomed in, islands drift under the header and legend, which fade them out.
+/// to zoom and drag to pan. At 1× the whole world fits the space it is given, and it can still be
+/// dragged a little way. Past the edge the map keeps following the finger, less and less, and springs
+/// back when you let go. The world is not clipped to its space: islands drift under the header.
 struct ForestMap: View {
     @Environment(ForestStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,7 +14,8 @@ struct ForestMap: View {
     var onNewIsland: (() -> Void)?
 
     @GestureState private var pinch: CGFloat = 1
-    @GestureState private var drag: CGSize = .zero
+    /// Reset with a spring, so a map pulled past its edge eases back instead of jumping.
+    @GestureState(resetTransaction: Transaction(animation: ForestMap.settle)) private var drag: CGSize = .zero
     /// The island you are holding, if any. Hold one for a moment and it lifts; then a drag moves that island
     /// instead of the map, and it stays where you let go.
     @State private var lifted: UUID?
@@ -29,6 +31,8 @@ struct ForestMap: View {
     @State private var moved = 0
 
     static let maxScale: CGFloat = 2.4
+    /// How the map comes to rest: after a pull past the edge, and when a pinch ends out of bounds.
+    private static let settle = Animation.spring(response: 0.4, dampingFraction: 0.82)
 
     private struct Slot {
         var centre: CGPoint
@@ -55,7 +59,7 @@ struct ForestMap: View {
             let live = min(max(scale * pinch, 1), Self.maxScale)
             // A drag pans the map, unless an island is lifted: then the map holds still and the island moves.
             let pan = lifted == nil ? drag : .zero
-            let shift = clamped(CGSize(width: offset.width + pan.width, height: offset.height + pan.height), at: live, in: size)
+            let shift = banded(CGSize(width: offset.width + pan.width, height: offset.height + pan.height), at: live, in: size)
             let plan = plan(in: size)
             let slots = Self.layouts[plan.key] ?? shown
 
@@ -150,7 +154,10 @@ struct ForestMap: View {
                 DragGesture(minimumDistance: 8)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        offset = clamped(CGSize(width: offset.width + value.translation.width, height: offset.height + value.translation.height), at: scale, in: size)
+                        // Inside its bounds the map stays where the finger left it; pulled past them, it springs back to the edge.
+                        withAnimation(Self.settle) {
+                            offset = clamped(CGSize(width: offset.width + value.translation.width, height: offset.height + value.translation.height), at: scale, in: size)
+                        }
                     }
                 .simultaneously(with:
                 MagnifyGesture()
@@ -161,7 +168,7 @@ struct ForestMap: View {
                         scaleSetByPinch = next != scale
                         // The zoom is already where the fingers left it, so only the pan eases back into bounds.
                         scale = next
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+                        withAnimation(Self.settle) {
                             offset = clamped(offset, at: next, in: size)
                         }
                     }
@@ -181,7 +188,8 @@ struct ForestMap: View {
                     let cx = size.width / 2, cy = size.height / 2, spread = spread(next)
                     offset = clamped(CGSize(width: -(nearest.centre.x - cx) * spread, height: -(nearest.centre.y - cy) * spread), at: next, in: size)
                 } else {
-                    offset = clamped(offset, at: next, in: size)
+                    // All the way out shows the whole forest again, centred.
+                    offset = next <= 1.001 ? .zero : clamped(offset, at: next, in: size)
                 }
             }
             // Working out where the islands go takes a moment for a big forest. It happens off the main thread,
@@ -253,14 +261,36 @@ struct ForestMap: View {
         return slots.min { hypot($0.centre.x - middle.x, $0.centre.y - middle.y) < hypot($1.centre.x - middle.x, $1.centre.y - middle.y) }
     }
 
-    /// Stops the pan once the outermost islands are fully in view, with a little room to spare.
-    private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {
-        guard scale > 1.001 else { return .zero }
+    /// How far the map can be panned each way at this zoom: until the outermost islands are fully in view,
+    /// with a little room to spare. Zoomed all the way out there is still some room, so a drag always moves the map.
+    private func reach(at scale: CGFloat, in size: CGSize) -> CGSize {
         let spread = spread(scale)
         // Islands grow faster than they spread, so the edge ones need extra room to come fully on screen.
         let extra = size.width * 0.22 * (scale - spread) + 20
-        let maxX = size.width * (spread - 1) / 2 + extra, maxY = size.height * (spread - 1) / 2 + extra
-        return CGSize(width: min(max(offset.width, -maxX), maxX), height: min(max(offset.height, -maxY), maxY))
+        return CGSize(width: max(size.width * (spread - 1) / 2 + extra, size.width * 0.2),
+                      height: max(size.height * (spread - 1) / 2 + extra, size.height * 0.2))
+    }
+
+    /// Where the map rests: the pan held inside its reach.
+    private func clamped(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {
+        let reach = reach(at: scale, in: size)
+        return CGSize(width: min(max(offset.width, -reach.width), reach.width), height: min(max(offset.height, -reach.height), reach.height))
+    }
+
+    /// Where the map shows while a finger is on it. Inside its reach it follows the finger exactly;
+    /// past the edge it follows less and less, like a rubber band, and never runs away.
+    private func banded(_ offset: CGSize, at scale: CGFloat, in size: CGSize) -> CGSize {
+        let reach = reach(at: scale, in: size)
+        return CGSize(width: Self.band(offset.width, limit: reach.width, span: size.width),
+                      height: Self.band(offset.height, limit: reach.height, span: size.height))
+    }
+
+    /// The pull of a scroll view at its edge: each further point of drag moves the map a little less.
+    static func band(_ value: CGFloat, limit: CGFloat, span: CGFloat) -> CGFloat {
+        let over = abs(value) - limit
+        guard over > 0, span > 0 else { return value }
+        let give = (1 - 1 / (over * 0.55 / span + 1)) * span
+        return (limit + give) * (value < 0 ? -1 : 1)
     }
 }
 

@@ -11,10 +11,11 @@ struct ForestView: View {
     @FocusState private var searchFocused: Bool
     @Namespace private var zoomSpace
 
-    // The map's zoom and pan live here so the − and + beside search can drive them.
+    // The map's zoom and pan live here, so they are kept while you search or open an island and come back.
     @State private var mapScale: CGFloat = 1
     @State private var confirmingReset = false
     @State private var mapOffset: CGSize = .zero
+    @State private var legendOpen = false
     /// The pages pushed on top of the map. Held here so the app can open someone's page from anywhere.
     @State private var path: [Route] = []
 
@@ -40,10 +41,6 @@ struct ForestView: View {
                             Button("Cancel") { query = ""; searchFocused = false }
                                 .font(TextStyle.callout.font).foregroundStyle(Theme.pine)
                                 .frame(minHeight: 36).tapArea(horizontal: 4, vertical: 4)
-                        } else {
-                            ZoomControl(canZoomOut: mapScale > 1.01, canZoomIn: mapScale < ForestMap.maxScale - 0.01,
-                                        zoomOut: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale > 1.7 ? 1.6 : 1 } },
-                                        zoomIn: { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mapScale = mapScale < 1.5 ? 1.6 : ForestMap.maxScale } })
                         }
                     }
                 }
@@ -67,9 +64,10 @@ struct ForestView: View {
                 } else {
                     ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset) { namingIsland = true }
                         // What the four trees mean sits behind an info button in the corner, out of the way of the map.
-                        .overlay(alignment: .bottomTrailing) { LegendInfo().padding(.trailing, Theme.gutter).padding(.bottom, 2) }
+                        .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen).padding(.leading, Theme.gutter).padding(.bottom, 2) }
                 }
             }
+            .closesLegend($legendOpen)
             .tabBarSpace()
             // Tapping search brings up the keyboard; the world stays put behind it instead of shrinking
             // to fit the space that is left. Once there are results, the list does make room for the keyboard.
@@ -238,10 +236,11 @@ struct IslandLabel: View {
 /// What the four tree states mean, behind an info button. Closed it is a small round "i"; open it is a plain
 /// box listing the states, which does not look like something to press.
 struct LegendInfo: View {
-    @State private var open = false
+    /// Held by the page, so a tap anywhere on the page can close it (`closesLegend`).
+    @Binding var open: Bool
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach([Health.healthy, .thirsty, .withering, .sapling], id: \.self) { h in
@@ -254,7 +253,7 @@ struct LegendInfo: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .lift(.pill)
-                .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                .transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity))
                 .accessibilityElement(children: .combine)
             }
             Button { Haptic.pick(); withAnimation(.snappy) { open.toggle() } } label: {
@@ -264,6 +263,23 @@ struct LegendInfo: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(open ? "Hide what the trees mean" : "What the trees mean")
+        }
+        .onDisappear { open = false }
+    }
+}
+
+extension View {
+    /// While the legend is open, a tap or a swipe anywhere on the page closes it, and does nothing else.
+    func closesLegend(_ open: Binding<Bool>) -> some View {
+        overlay {
+            if open.wrappedValue {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    .onTapGesture { withAnimation(.snappy) { open.wrappedValue = false } }
+                    .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
+                        if open.wrappedValue { withAnimation(.snappy) { open.wrappedValue = false } }
+                    })
+                    .accessibilityHidden(true)
+            }
         }
     }
 }
@@ -280,6 +296,7 @@ struct IslandView: View {
     @State private var newName = ""
     @State private var confirmingDelete = false
     @State private var zoom: CGFloat = 1
+    @State private var legendOpen = false
     @GestureState private var pinch: CGFloat = 1
     private var scale: CGFloat { min(max(zoom * pinch, 1), 2.2) }
 
@@ -299,9 +316,6 @@ struct IslandView: View {
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     Spacer()
-                    ZoomControl(canZoomOut: zoom > 1.01, canZoomIn: zoom < 2.19,
-                                zoomOut: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = max(1, zoom - 0.6) } },
-                                zoomIn: { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(2.2, zoom + 0.6) } })
                     MoreMenu(label: "More for \(island.name)") {
                         Button("Rename island", systemImage: "pencil") { newName = island.name; renaming = true }
                         Button("Delete island", systemImage: "trash", role: .destructive) { confirmingDelete = true }
@@ -340,7 +354,7 @@ struct IslandView: View {
                     // The island's ground runs to the screen's edges, like the map it came from.
                     .padding(.horizontal, -Theme.gutter)
                     .zIndex(-1)
-                    .overlay(alignment: .bottomTrailing) { LegendInfo() }
+                    .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen) }
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {
@@ -382,6 +396,7 @@ struct IslandView: View {
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
         }
+        .closesLegend($legendOpen)
         .tabBarSpace()
         .background(Theme.mapGround)
         .toolbar(.hidden, for: .navigationBar)
@@ -411,12 +426,11 @@ struct IslandView: View {
     }
 }
 
-/// Name a new island and say what kind of relationships it holds.
+/// Name a new island. It used to ask for a kind too; nothing on screen explained what a kind was, so it only asks for a name.
 struct NewIslandSheet: View {
     @Environment(ForestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var kind: IslandKind = .school
     @FocusState private var focused: Bool
 
     private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -435,16 +449,8 @@ struct NewIslandSheet: View {
                     .fieldFill()
                     .accessibilityLabel("Name")
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Kind").style(.footnote, Theme.secondary)
-                HStack(spacing: 8) {
-                    ForEach(IslandKind.allCases) { option in
-                        Chip(title: option.title, selected: kind == option) { kind = option }
-                    }
-                }
-            }
             BigButton(title: "Add island") {
-                store.addIsland(named: name, kind: kind)
+                store.addIsland(named: name)
                 dismiss()
             }
             .disabled(!ready).opacity(ready ? 1 : 0.45)
@@ -452,7 +458,7 @@ struct NewIslandSheet: View {
         .padding(.horizontal, Theme.gutter).padding(.top, 20)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.paper)
-        .presentationDetents([.height(330)])
+        .presentationDetents([.height(250)])
         .onAppear { focused = true }
     }
 }

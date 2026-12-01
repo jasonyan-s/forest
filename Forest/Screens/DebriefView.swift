@@ -25,8 +25,8 @@ struct DebriefView: View {
         Group {
             if let person {
                 switch phase {
-                case .ready: ready(person)
-                case .recording: recording(person)
+                // One screen for both, so the red button is the same view in the same place before and after you press it.
+                case .ready, .recording: capture(person)
                 case .typing: typed(person)
                 case .sorting: sorting
                 case .sorted: sorted(person)
@@ -76,28 +76,65 @@ struct DebriefView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: 04 · Ready
+    // MARK: 04 · Ready and 04r · Recording
 
-    private func ready(_ person: Person) -> some View {
-        VStack(spacing: 16) {
+    /// Before and during a recording. Every part keeps its size in both, so pressing the red button changes
+    /// what is inside it (a microphone, then three moving bars) and nothing on the screen shifts.
+    private func capture(_ person: Person) -> some View {
+        let live = phase == .recording
+        return VStack(spacing: 16) {
             topRow("Later") { dismiss() }
             heading(person)
             Spacer()
-            Button { Haptic.tap(); startRecording() } label: {
-                Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(Theme.onAccent)
-                    .frame(width: 112, height: 112).background(Theme.record, in: Circle())
-                    .lift(.floating)
+            Button {
+                if live { stopRecording(person) } else { Haptic.tap(); startRecording() }
+            } label: {
+                ZStack {
+                    // The rings are always there and only fade in, so the button's place never depends on them.
+                    Circle().fill(Theme.record.opacity(0.12)).frame(width: 176, height: 176).opacity(live ? 1 : 0)
+                    Circle().fill(Theme.record.opacity(0.2)).frame(width: 144, height: 144).opacity(live ? 1 : 0)
+                    Circle().fill(Theme.record).frame(width: 112, height: 112).lift(.floating)
+                    if live {
+                        // Three bars rising and falling: the usual sign that sound is being recorded. Tapping still stops it.
+                        RecordingBars().transition(.opacity)
+                    } else {
+                        Image(systemName: "mic").font(.system(size: 34, weight: .medium)).foregroundStyle(Theme.onAccent).transition(.opacity)
+                    }
+                }
+                .frame(width: 176, height: 176)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Record")
+            .accessibilityLabel(live ? "Stop recording" : "Record")
+            // The timer and the words heard so far. The room for them is kept before recording starts.
+            VStack(spacing: 16) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Listening")
+                    Text(clock(recorder.elapsed)).monospacedDigit()
+                }
+                .font(TextStyle.headline.font).foregroundStyle(Theme.record).lineLimit(1)
+                ScrollView {
+                    Text(recorder.transcript.isEmpty ? " " : "“\(recorder.transcript)”").style(.quote).multilineTextAlignment(.center)
+                }
+                .frame(height: 110)
+            }
+            .opacity(live ? 1 : 0)
+            .accessibilityHidden(!live)
             Spacer()
-            Button("Type instead") { phase = .typing; typing = true }
-                .font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine).frame(minHeight: 44)
+            Button(live ? "Start over" : "Type instead") {
+                if live { recorder.stop(); phase = .ready } else { phase = .typing; typing = true }
+            }
+            .font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine).frame(minHeight: 44)
         }
         .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
+        .animation(.easeOut(duration: 0.2), value: live)
+        .onChange(of: recorder.isRecording) { _, on in
+            // The recorder stopped itself (three-minute limit or an error).
+            if !on, phase == .recording { stopRecording(person) }
+        }
     }
 
     private func startRecording() {
+        if DebugLaunch.fakesRecording { phase = .recording; return }
         Task {
             if await recorder.requestAccess() {
                 recorder.start()
@@ -105,44 +142,6 @@ struct DebriefView: View {
             } else {
                 phase = .typing
             }
-        }
-    }
-
-    // MARK: 04r · Recording
-
-    private func recording(_ person: Person) -> some View {
-        VStack(spacing: 16) {
-            topRow("Later") { dismiss() }
-            heading(person)
-            Spacer()
-            Button { stopRecording(person) } label: {
-                ZStack {
-                    Circle().fill(Theme.record.opacity(0.12)).frame(width: 176, height: 176)
-                    Circle().fill(Theme.record.opacity(0.2)).frame(width: 144, height: 144)
-                    Circle().fill(Theme.record).frame(width: 112, height: 112)
-                    // Three bars rising and falling: the usual sign that sound is being recorded. Tapping still stops it.
-                    RecordingBars()
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Stop recording")
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Listening")
-                Text(clock(recorder.elapsed)).monospacedDigit()
-            }
-            .font(TextStyle.headline.font).foregroundStyle(Theme.record)
-            ScrollView {
-                Text(recorder.transcript.isEmpty ? " " : "“\(recorder.transcript)”").style(.quote).multilineTextAlignment(.center)
-            }
-            .frame(maxHeight: 130)
-            Spacer()
-            Button("Start over") { recorder.stop(); phase = .ready }
-                .font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pine).frame(minHeight: 44)
-        }
-        .padding(.horizontal, Theme.gutter).padding(.bottom, 12)
-        .onChange(of: recorder.isRecording) { _, on in
-            // The recorder stopped itself (three-minute limit or an error).
-            if !on, phase == .recording { stopRecording(person) }
         }
     }
 
