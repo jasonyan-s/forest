@@ -354,8 +354,9 @@ struct IslandTile: View {
     /// How deep the slab of earth under the grass is. Left out, it grows with the island (`depth`).
     var thickness: CGFloat?
     private var slab: CGFloat { thickness ?? Self.depth(width: width) }
-    /// The earth under an island: about a fourteenth of its width, and never thinner than 10 pt.
-    static func depth(width: CGFloat) -> CGFloat { max(10, width * 0.07) }
+    /// The earth under an island: about a fourteenth of its width. A plain share of the width, with no least depth,
+    /// so an island stretched while you pinch and the same island laid out again at that size are the same picture.
+    static func depth(width: CGFloat) -> CGFloat { width * 0.07 }
     private var treeWidth: CGFloat { min(a * 1.5, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
     /// The height a tile of this width takes with this many trees, for callers that need it before building one.
@@ -375,8 +376,27 @@ struct IslandTile: View {
         return (cell % n, cell / n)
     }
 
-    private func centre(_ i: Int, _ j: Int) -> CGPoint {
-        CGPoint(x: width / 2 + CGFloat(i - j) * a, y: headroom + CGFloat(i + j + 1) * b)
+    /// Where a point of the ground is drawn. `i` and `j` count plots across the two sides of the diamond;
+    /// a whole number plus a half is the middle of a plot.
+    private func ground(_ i: CGFloat, _ j: CGFloat) -> CGPoint {
+        CGPoint(x: width / 2 + (i - j) * a, y: headroom + (i + j) * b)
+    }
+
+    /// Three steady numbers between 0 and 1 for one tree, taken from its id, so a tree stands in the same
+    /// place and at the same size every time the island is drawn.
+    private func chance(_ id: UUID) -> (CGFloat, CGFloat, CGFloat) {
+        let u = id.uuid
+        return (CGFloat(u.3 ^ u.9) / 255, CGFloat(u.5 ^ u.12) / 255, CGFloat(u.7 ^ u.14) / 255)
+    }
+
+    /// A tree's spot and size. Each tree keeps to its own plot, so none overlap, but stands off the plot's
+    /// middle and is a little taller or shorter than its neighbours: a wood, not rows.
+    private func stand(_ index: Int, _ id: UUID) -> (at: CGPoint, depth: CGFloat, width: CGFloat) {
+        let (i, j) = plot(index)
+        let (r1, r2, r3) = chance(id)
+        let di = (r1 - 0.5) * 0.5, dj = (r2 - 0.5) * 0.5
+        let x = CGFloat(i) + 0.5 + di, y = CGFloat(j) + 0.5 + dj
+        return (ground(x, y), x + y, treeWidth * (0.88 + r3 * 0.26))
     }
 
     var body: some View {
@@ -409,31 +429,34 @@ struct IslandTile: View {
                 // Grass hangs a little way over the earth, then the lit top.
                 ctx.fill(slabPath(slab * 0.3), with: .color(Theme.meadowEdge))
                 ctx.fill(ground, with: .color(Theme.meadow))
-                var grid = Path()
-                for k in 1..<n {
-                    let t = CGFloat(k) / CGFloat(n)
-                    grid.move(to: CGPoint(x: top.x + (right.x - top.x) * t, y: top.y + (right.y - top.y) * t))
-                    grid.addLine(to: CGPoint(x: left.x + (bottom.x - left.x) * t, y: left.y + (bottom.y - left.y) * t))
-                    grid.move(to: CGPoint(x: top.x + (left.x - top.x) * t, y: top.y + (left.y - top.y) * t))
-                    grid.addLine(to: CGPoint(x: right.x + (bottom.x - right.x) * t, y: right.y + (bottom.y - right.y) * t))
-                }
-                // The plots, faint enough to read as mown lines in the grass.
+                // No plot lines: the ground is one lawn, with a few patches of deeper grass so it is not flat colour.
+                // The patches are placed by a fixed sequence, so they do not move when the island is drawn again.
                 ctx.drawLayer { layer in
                     layer.clip(to: ground)
-                    layer.stroke(grid, with: .color(Theme.meadowEdge.opacity(0.45)), lineWidth: width < 100 ? 0.5 : 1)
+                    var seed: UInt64 = UInt64(n) &* 7919 &+ 17
+                    func next() -> CGFloat {
+                        seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                        return CGFloat((seed >> 33) % 1000) / 1000
+                    }
+                    for _ in 0..<(n * 2 + 1) {
+                        let at = self.ground(next() * CGFloat(n), next() * CGFloat(n))
+                        let w = a * (0.9 + next() * 1.1)
+                        layer.fill(Path(ellipseIn: CGRect(x: at.x - w / 2, y: at.y - w / 4, width: w, height: w / 2)),
+                                   with: .color(Theme.meadowEdge.opacity(0.32)))
+                    }
                 }
             }
             .frame(width: width, height: height)
 
             ForEach(Array(trees.enumerated()), id: \.element.id) { index, tree in
-                let (i, j) = plot(index)
-                let c = centre(i, j)
-                let h = treeWidth * 56 / 48
+                let spot = stand(index, tree.id)
+                let c = spot.at
+                let h = spot.width * 56 / 48
                 Button { onTap?(tree.id) } label: {
-                    TreeView(health: tree.health, kind: tree.kind, width: treeWidth, leaves: tree.leaves)
+                    TreeView(health: tree.health, kind: tree.kind, width: spot.width, leaves: tree.leaves)
                         .background(alignment: .bottom) {
                             if selected == tree.id {
-                                Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: treeWidth * 0.8, height: treeWidth * 0.3).offset(y: 2)
+                                Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: spot.width * 0.8, height: spot.width * 0.3).offset(y: 2)
                             }
                         }
                 }
@@ -444,7 +467,7 @@ struct IslandTile: View {
                 .scaleEffect(grown || reduceMotion ? 1 : 0.15, anchor: .bottom)
                 .animation(.spring(response: 0.5, dampingFraction: 0.68).delay(Double(index) * 0.045), value: grown)
                 .position(x: c.x, y: c.y - h / 2 + h * 0.06)
-                .zIndex(Double(i + j))
+                .zIndex(Double(spot.depth))
             }
         }
         .frame(width: width, height: height)
@@ -544,6 +567,28 @@ struct ZoomControl: View {
         .buttonStyle(PressStyle())
         .disabled(!enabled)
         .accessibilityLabel(label)
+    }
+}
+
+/// A search box for a list on its own page: a magnifying glass, the words, and a button to clear them.
+struct SearchBox: View {
+    @Binding var text: String
+    var label = "Search"
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+            TextField(label, text: $text)
+                .font(TextStyle.callout.font).foregroundStyle(Theme.ink)
+                .submitLabel(.search)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary).tapArea(horizontal: 12, vertical: 12) }
+                    .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 12).frame(minHeight: 36)
+        .card(radius: 12)
     }
 }
 

@@ -29,13 +29,26 @@ struct ForestMap: View {
         _settlingTo = State(initialValue: scale.wrappedValue)
     }
 
-    @GestureState private var pinch: CGFloat = 1
-    /// Where the pinch started, in the map's own space. The zoom holds this spot still under the fingers.
-    @GestureState private var pinchAt: CGPoint?
-    /// True from a pinch until just after it ends, so the drag that came with it does not fling the map.
-    @State private var pinching = false
-    /// Reset with a spring, so a map pulled past its edge eases back instead of jumping.
-    @GestureState(resetTransaction: Transaction(animation: ForestMap.settle)) private var drag: CGSize = .zero
+    /// A pinch in progress: how far it has zoomed and the spot it started at, in the map's own space.
+    /// The zoom holds that spot still under the fingers.
+    private struct Pinch: Equatable {
+        var by: CGFloat
+        var at: CGPoint
+    }
+    // The live pan and pinch are ordinary state, set as the fingers move and folded into `offset` and `scale`
+    // in the same update that clears them. Kept as gesture state they reset on their own, a frame before or
+    // after the map took the new values, and that frame showed the map somewhere else.
+    @State private var zoom: Pinch?
+    @State private var pan: CGSize = .zero
+    /// True while a drag is feeding `pan`.
+    @State private var panning = false
+    /// Where the drag in progress began, and the drag a pinch has taken over. A drag that overlaps a pinch is the
+    /// pinching fingers moving; it is ignored until every finger is up, so lifting one finger first cannot throw the map.
+    @State private var dragStart: CGPoint?
+    @State private var spentDrag: CGPoint?
+    /// Only used to notice a gesture that was cancelled, which never reports that it ended.
+    @GestureState private var fingersPanning = false
+    @GestureState private var fingersPinching = false
     /// The island you are holding, if any. Hold one for a moment and it lifts; then a drag moves that island
     /// instead of the map, and it stays where you let go.
     @State private var lifted: UUID?
@@ -80,11 +93,11 @@ struct ForestMap: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let live = min(max(scale * pinch, 1), Self.maxScale)
+            let live = min(max(scale * (zoom?.by ?? 1), 1), Self.maxScale)
             // A drag pans the map, unless an island is lifted: then the map holds still and the island moves.
-            let pan = lifted == nil ? drag : .zero
-            let held = anchored(offset, from: scale, to: live, about: pinchAt, in: size)
-            let shift = banded(CGSize(width: held.width + pan.width, height: held.height + pan.height), at: live, in: size)
+            let move = lifted == nil ? pan : .zero
+            let held = anchored(offset, from: scale, to: live, about: zoom?.at, in: size)
+            let shift = banded(CGSize(width: held.width + move.width, height: held.height + move.height), at: live, in: size)
             let plan = plan(in: size)
             let slots = Self.layouts[plan.key] ?? shown
 
@@ -179,43 +192,63 @@ struct ForestMap: View {
             // Drag and pinch are one gesture here: left as two, a pinch with a finger on an island opened that island.
             .highPriorityGesture(
                 DragGesture(minimumDistance: 8)
-                    .updating($drag) { value, state, _ in state = value.translation }
+                    .updating($fingersPanning) { _, state, _ in state = true }
+                    .onChanged { value in
+                        dragStart = value.startLocation
+                        if zoom != nil {
+                            spentDrag = value.startLocation
+                        } else if spentDrag != nil, spentDrag != value.startLocation {
+                            spentDrag = nil     // a new drag, begun after the pinch was over
+                        }
+                        let counts = spentDrag == nil
+                        panning = counts
+                        pan = counts ? value.translation : .zero
+                    }
                     .onEnded { value in
+                        let spent = spentDrag == value.startLocation || zoom != nil
+                        dragStart = nil
+                        if spentDrag == value.startLocation { spentDrag = nil }
+                        guard panning, !spent else { return }
                         var move = value.translation
                         // A flick carries the map on a little way; a slow drag stops where the finger does.
-                        if !pinching, !reduceMotion {
+                        if !reduceMotion {
                             let glide = CGSize(width: value.predictedEndTranslation.width - move.width, height: value.predictedEndTranslation.height - move.height)
                             if hypot(glide.width, glide.height) > 24 { move.width += glide.width; move.height += glide.height }
                         }
-                        // Inside its bounds the map stays where it lands; pulled past them, it springs back to the edge.
-                        withAnimation(Self.settle) {
-                            offset = clamped(CGSize(width: offset.width + move.width, height: offset.height + move.height), at: scale, in: size)
-                        }
+                        endPan(by: move, in: size)
                     }
                 .simultaneously(with:
                 MagnifyGesture()
-                    .updating($pinch) { value, state, _ in state = value.magnification }
-                    .updating($pinchAt) { value, state, _ in state = value.startLocation }
-                    .onChanged { _ in pinching = true }
-                    .onEnded { value in
-                        let next = min(max(scale * value.magnification, 1), Self.maxScale)
-                        // The spot between the fingers stays where it was, so the pan moves with the zoom.
-                        let landed = anchored(offset, from: scale, to: next, about: value.startLocation, in: size)
-                        // Only when the pinch really changes the scale; otherwise nothing clears the flag and the next + tap is ignored.
-                        scaleSetByPinch = next != scale
-                        // The zoom is already where the fingers left it, so only the pan eases back into bounds.
-                        scale = next
-                        withAnimation(Self.settle) {
-                            // Pinched all the way out, the whole forest comes to the middle: that view is for seeing everything.
-                            offset = next <= 1.02 ? .zero : clamped(landed, at: next, in: size)
+                    .updating($fingersPinching) { _, state, _ in state = true }
+                    .onChanged { value in
+                        if zoom == nil {
+                            // A pinch that starts in the middle of a drag keeps what the drag has moved so far, then takes over.
+                            var quiet = Transaction()
+                            quiet.disablesAnimations = true
+                            withTransaction(quiet) {
+                                if panning { offset = CGSize(width: offset.width + pan.width, height: offset.height + pan.height) }
+                                pan = .zero; panning = false
+                                spentDrag = dragStart
+                                zoom = Pinch(by: value.magnification, at: value.startLocation)
+                            }
+                        } else {
+                            zoom?.by = value.magnification
                         }
-                        // Cleared a moment later: the drag that came with this pinch ends in the same instant and must still see it.
-                        Task { @MainActor in pinching = false }
                     }
+                    .onEnded { value in endPinch(Pinch(by: value.magnification, at: value.startLocation), in: size) }
                 ),
                 // Off while an island is lifted, so the lifted island's own drag is the only thing following the finger.
                 isEnabled: lifted == nil
             )
+            // A gesture the system cancels (a call comes in, the app goes to the background) never says it ended.
+            // These finish it from the last values seen, so the map is never left half way.
+            .onChange(of: fingersPinching) { _, down in
+                if !down, let zoom { endPinch(zoom, in: size) }
+            }
+            .onChange(of: fingersPanning) { _, down in
+                if !down, panning { endPan(by: pan, in: size) }
+                if !down { dragStart = nil }
+            }
             // The finger has lifted (or the touch was cancelled): whatever was lifted is down again.
             .onChange(of: carry == nil) { _, down in
                 if down, lifted != nil { withAnimation(.snappy(duration: 0.2)) { lifted = nil } }
@@ -289,6 +322,37 @@ struct ForestMap: View {
     /// How far apart islands move as you zoom: exactly as much as they grow, so zooming is like moving closer
     /// to one fixed world and no island ever grows into its neighbour.
     private func spread(_ scale: CGFloat) -> CGFloat { scale }
+
+    /// A drag is over: the map takes what the drag moved, in the same update that clears the live pan, and eases
+    /// into bounds. Inside its bounds the map stays where it lands; pulled past them, it springs back to the edge.
+    private func endPan(by move: CGSize, in size: CGSize) {
+        withAnimation(Self.settle) {
+            offset = clamped(CGSize(width: offset.width + move.width, height: offset.height + move.height), at: scale, in: size)
+            pan = .zero
+            panning = false
+        }
+    }
+
+    /// A pinch is over. First the map takes the zoom and the pan exactly as the fingers left them, with no animation,
+    /// so nothing moves; then only the pan eases back into bounds.
+    private func endPinch(_ pinch: Pinch, in size: CGSize) {
+        let next = min(max(scale * pinch.by, 1), Self.maxScale)
+        // The spot between the fingers stays where it was, so the pan moves with the zoom.
+        let landed = anchored(offset, from: scale, to: next, about: pinch.at, in: size)
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            // Only when the pinch really changes the scale; otherwise nothing clears the flag and the next + tap is ignored.
+            scaleSetByPinch = next != scale
+            scale = next
+            offset = landed
+            zoom = nil
+        }
+        withAnimation(Self.settle) {
+            // Pinched all the way out, the whole forest comes to the middle: that view is for seeing everything.
+            offset = next <= 1.02 ? .zero : clamped(landed, at: next, in: size)
+        }
+    }
 
     /// The zoom the map opens at: the biggest island takes a good part of the screen's width. Done once, before the
     /// islands first show, and without animation, so they fade in already at that size.

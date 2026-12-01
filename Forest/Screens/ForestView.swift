@@ -298,6 +298,8 @@ struct IslandView: View {
     @State private var confirmingDelete = false
     @State private var zoom: CGFloat = 1
     @State private var legendOpen = false
+    /// What is typed in the island's own search box. It narrows the People list to this island's matches.
+    @State private var query = ""
     @GestureState private var pinch: CGFloat = 1
     private var scale: CGFloat { min(max(zoom * pinch, 1), 2.2) }
 
@@ -385,8 +387,14 @@ struct IslandView: View {
                 if people.isEmpty {
                     // The header already says no one is here; this is the way to change that.
                     BigButton(title: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
+                } else {
+                    SearchBox(text: $query, label: "Search \(island.name)")
                 }
-                RowGroup(items: people) { person in
+                let found = matching(people)
+                if !people.isEmpty, found.isEmpty {
+                    Text("No one on \(island.name) matches “\(query.trimmingCharacters(in: .whitespaces))”").style(.subhead, Theme.secondary)
+                }
+                RowGroup(items: found) { person in
                     NavigationLink(value: Route.person(person.id)) {
                         PersonRow(person: person, health: store.health(of: person), detail: person.role,
                                   value: store.quietValue(person), state: store.health(of: person).title)
@@ -398,9 +406,20 @@ struct IslandView: View {
             .padding(.bottom, 24)
         }
         .closesLegend($legendOpen)
+        .scrollDismissesKeyboard(.immediately)
         .tabBarSpace()
         .background(Theme.mapGround)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// The island's people that match what is typed: by name, what they do, where you met, or anything on their leaves.
+    private func matching(_ people: [Person]) -> [Person] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return people }
+        return people.filter { p in
+            p.name.localizedCaseInsensitiveContains(q) || p.role.localizedCaseInsensitiveContains(q) || p.met.localizedCaseInsensitiveContains(q)
+                || p.leaves.contains { $0.topic.localizedCaseInsensitiveContains(q) || $0.text.localizedCaseInsensitiveContains(q) || $0.category.title.localizedCaseInsensitiveContains(q) }
+        }
     }
 
     /// Chats held with these people in the last 120 days, by person.

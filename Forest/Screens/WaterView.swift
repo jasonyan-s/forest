@@ -77,20 +77,33 @@ struct WaterView: View {
         store.needWater.filter { islandFilter == nil || $0.islandID == islandFilter }
     }
 
+    /// What the big number counts: "trees need water", or "trees on Classes need water" with an island picked.
+    /// Trees you added by hand may not be thirsty, so with any of those on the list it says "to water".
+    private var countWords: String {
+        let one = shown.count == 1
+        let place = islandFilter.flatMap { store.island($0)?.name }.map { " on \($0)" } ?? ""
+        if store.extraWater.isEmpty { return "\(one ? "tree" : "trees")\(place) \(one ? "needs" : "need") water" }
+        return "\(one ? "tree" : "trees")\(place) to water"
+    }
+
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header("Water this week")
                 // The one big number on this screen: how many, then plain words for what.
                 // Centred and the same size as the "2 weeks" on a person's page, so the leading figure looks the same everywhere.
-                VStack(spacing: 0) {
-                    Text("\(store.needWater.count)").style(.number)
-                    // Trees you added by hand may not be thirsty, so with any of those on the list it says "to water".
-                    Text(store.extraWater.isEmpty ? (store.needWater.count == 1 ? "tree needs water" : "trees need water")
-                                                  : (store.needWater.count == 1 ? "tree to water" : "trees to water"))
-                        .style(.subhead, Theme.secondary)
+                // It counts what the list below shows, so picking an island changes it and the words name that island.
+                // It sits in its own tinted panel with room above and below, so it is the first thing you see.
+                VStack(spacing: 2) {
+                    Text("\(shown.count)").style(.number, Theme.water)
+                        .contentTransition(.numericText())
+                    Text(countWords).style(.subhead, Theme.ink)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 22).padding(.horizontal, 16)
+                .background(Theme.waterTint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .animation(.snappy(duration: 0.25), value: shown.count)
                 .accessibilityElement(children: .combine)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
