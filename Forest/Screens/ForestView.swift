@@ -16,6 +16,7 @@ struct ForestView: View {
     @State private var mapOffset: CGSize = .zero
     @State private var legendOpen = false
     @State private var mapFramed = false
+    @State private var addOpen = false
     /// The pages pushed on top of the map. Held here so the app can open someone's page from anywhere.
 
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -65,6 +66,16 @@ struct ForestView: View {
                     ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset, framed: $mapFramed) { app.namingIsland = true }
                         // What the four trees mean sits behind an info button in the corner, out of the way of the map.
                         .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen).padding(.leading, Theme.gutter).padding(.bottom, 2) }
+                        // While the + is open, a tap on the map closes it and does nothing else. It sits under the + and its choices.
+                        .overlay {
+                            if addOpen {
+                                Color.clear.contentShape(Rectangle()).frame(width: 3000, height: 3000)
+                                    .onTapGesture { withAnimation(.snappy) { addOpen = false } }
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        // Add a tree or an island: the + in the other corner, above the tab bar.
+                        .overlay(alignment: .bottomTrailing) { AddMenu(open: $addOpen).padding(.trailing, Theme.gutter).padding(.bottom, 2) }
                 }
             }
             .closesLegend($legendOpen)
@@ -79,6 +90,10 @@ struct ForestView: View {
             .forestRoutes(zoom: zoomSpace)
             .onAppear { showAskedPerson() }
             .onChange(of: app.showPerson) { showAskedPerson() }
+            // Only one of the two corner buttons is open at a time, and leaving the tab closes the + menu.
+            .onChange(of: addOpen) { _, now in if now { legendOpen = false } }
+            .onChange(of: legendOpen) { _, now in if now { addOpen = false } }
+            .onChange(of: app.tab) { addOpen = false }
             .sheet(isPresented: $showingHello) { HelloView() }
         }
     }
@@ -103,7 +118,7 @@ struct ForestView: View {
                 Button("Hello world", systemImage: "hand.wave") { showingHello = true }
                 Button("Reset sample data", systemImage: "arrow.counterclockwise", role: .destructive) { confirmingReset = true }
             } label: {
-                Text("JY").style(.footnote).frame(width: 44, height: 44).background(Theme.pineTint, in: Circle())
+                Text("JY").style(.footnote).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: Circle())
             }
             .accessibilityLabel("Account")
             // Reset sits one row under the test screens, so it asks first.
@@ -292,10 +307,6 @@ struct IslandView: View {
                     // The name alone, on one line, shrinking to fit: beside three buttons a long name at a large text size would break mid-word.
                     Text(island.name).style(.title).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
-                    // Plant someone straight onto this island: the form opens with the island already picked.
-                    if !store.isScratch {
-                        CircleIconButton(systemName: "plus", label: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
-                    }
                     MoreMenu(label: "More for \(island.name)") {
                         Button("Rename island", systemImage: "pencil") { newName = island.name; renaming = true }
                         Button("Delete island", systemImage: "trash", role: .destructive) { confirmingDelete = true }
@@ -335,6 +346,13 @@ struct IslandView: View {
                     .padding(.horizontal, -Theme.gutter)
                     .zIndex(-1)
                     .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen) }
+                    // Plant someone straight onto this island: the + sits in the island's other corner, level with the (i),
+                    // and the form opens with this island already picked.
+                    .overlay(alignment: .bottomTrailing) {
+                        if !store.isScratch {
+                            CircleIconButton(systemName: "plus", label: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
+                        }
+                    }
                     // The tapped person shows under the island, so the trees never get covered or pushed down.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {

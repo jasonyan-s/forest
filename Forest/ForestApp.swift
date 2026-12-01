@@ -99,7 +99,7 @@ final class AppState {
     }
     var debrief: DebriefTarget?
     var planting = false
-    /// The sheet that names a new island. Opened from the + beside the tab bar, on any tab.
+    /// The sheet that names a new island. Opened from the + on the Forest page.
     var namingIsland = false
     /// Set before `planting` to start the form on a given island.
     var plantOn: UUID?
@@ -159,7 +159,7 @@ struct RootView: View {
         // (A safe-area inset set out here does not reach the views inside a NavigationStack.)
         .overlay(alignment: .bottom) {
             ZStack {
-                // Three labels and the add button share the width of the phone, so the bar stops growing a little earlier than the rest.
+                // Three labels share the width of the phone, so the bar stops growing a little earlier than the rest.
                 if !app.barHidden {
                     TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -280,31 +280,18 @@ struct TabBar: View {
     @Namespace private var highlight
 
     var body: some View {
-        // The system's own arrangement: one capsule of Liquid Glass holding the places you can go (three equal tabs,
-        // Water in the middle), and beside it a separate glass circle for the thing you can do: add.
-        // No tab is bigger or a different colour: the one you are on is marked by a tint that slides to it.
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                item(.forest, "Forest", asset: "icon-forest")
-                item(.water, "Water", asset: "icon-watering-can", badge: store.needWater.count)
-                item(.chats, "Chats", system: "bubble.left")
-            }
-            .padding(5)
-            // Only the highlight slides between tabs. The screens themselves change at once.
-            .animation(.snappy(duration: 0.25), value: app.tab)
-            .glassEffect(.regular, in: Capsule())
-
-            // Add: a new tree, or a new island to plant on. A menu, so both are one tap away from every tab.
-            Menu {
-                Button("New tree", systemImage: "tree") { app.planting = true }
-                Button("New island", systemImage: "map") { app.namingIsland = true }
-            } label: {
-                Image(systemName: "plus").font(.system(size: 21, weight: .semibold)).foregroundStyle(Theme.ink)
-                    .frame(width: 64, height: 64)
-                    .glassEffect(.regular.interactive(), in: Circle())
-            }
-            .accessibilityLabel("Add")
+        // One capsule of the system's Liquid Glass with three equal tabs, Water in the middle, the way the system's own
+        // tab bar is built. No tab is bigger or a different colour: the one you are on is marked by a tint that slides to it.
+        // Adding a tree or an island is not a place to go, so it is not in this row: it is the + on the Forest page.
+        HStack(spacing: 0) {
+            item(.forest, "Forest", asset: "icon-forest")
+            item(.water, "Water", asset: "icon-watering-can", badge: store.needWater.count)
+            item(.chats, "Chats", system: "bubble.left")
         }
+        .padding(5)
+        // Only the highlight slides between tabs. The screens themselves change at once.
+        .animation(.snappy(duration: 0.25), value: app.tab)
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 24)
         .frame(height: TabBar.reserved, alignment: .bottom)
     }

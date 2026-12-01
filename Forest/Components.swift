@@ -628,6 +628,80 @@ struct SearchBox: View {
     }
 }
 
+/// The + on the Forest page: a glass circle in the corner that opens two choices, a new tree or a new island.
+/// The choices are the app's own short list, as wide as their words, with icons drawn like the tab bar's.
+struct AddMenu: View {
+    @Environment(AppState.self) private var app
+    @Binding var open: Bool
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if open {
+                VStack(alignment: .leading, spacing: 0) {
+                    choice("New tree") { Image("icon-sprout").renderingMode(.template) } action: { app.planting = true }
+                    choice("New island") { IslandGlyph() } action: { app.namingIsland = true }
+                }
+                .padding(.vertical, 4)
+                .fixedSize()
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+            }
+            Button { Haptic.pick(); withAnimation(.snappy) { open.toggle() } } label: {
+                // The same size as the (i) in the other corner and as every other round glass button.
+                Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .rotationEffect(.degrees(open ? 45 : 0))
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(open ? "Close" : "Add")
+        }
+        .onDisappear { open = false }
+    }
+
+    private func choice(_ title: String, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.snappy) { open = false }
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                icon().foregroundStyle(Theme.ink).frame(width: 26, height: 26)
+                Text(title).style(.callout)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DimPressStyle())
+    }
+}
+
+/// A small island in outline, drawn with the same thin rounded line as the tab bar's icons.
+struct IslandGlyph: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            var top = Path()
+            top.move(to: CGPoint(x: w * 0.5, y: h * 0.2))
+            top.addLine(to: CGPoint(x: w * 0.92, y: h * 0.44))
+            top.addLine(to: CGPoint(x: w * 0.5, y: h * 0.68))
+            top.addLine(to: CGPoint(x: w * 0.08, y: h * 0.44))
+            top.closeSubpath()
+            var side = Path()
+            side.move(to: CGPoint(x: w * 0.08, y: h * 0.44))
+            side.addLine(to: CGPoint(x: w * 0.08, y: h * 0.6))
+            side.addLine(to: CGPoint(x: w * 0.5, y: h * 0.84))
+            side.addLine(to: CGPoint(x: w * 0.92, y: h * 0.6))
+            side.addLine(to: CGPoint(x: w * 0.92, y: h * 0.44))
+            let line = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+            ctx.stroke(top, with: .foreground, style: line)
+            ctx.stroke(side, with: .foreground, style: line)
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+}
+
 struct CircleIconButton: View {
     var systemName: String
     var label: String
@@ -635,10 +709,12 @@ struct CircleIconButton: View {
 
     var body: some View {
         Button(action: action) {
+            // Round controls that float over a page (back, close, add, more) are the system's Liquid Glass,
+            // which also gives them their own response to a press.
             Image(systemName: systemName).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
-                .frame(width: 44, height: 44).background(Theme.sunken, in: Circle())
+                .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: Circle())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
@@ -651,7 +727,7 @@ struct MoreMenu<Items: View>: View {
     var body: some View {
         Menu { items } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
-                .frame(width: 44, height: 44).background(Theme.sunken, in: Circle())
+                .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: Circle())
         }
         .accessibilityLabel(label)
     }
