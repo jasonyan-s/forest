@@ -87,7 +87,8 @@ struct DebriefView: View {
             heading(person)
             Spacer()
             Button {
-                if live { stopRecording(person) } else { Haptic.tap(); startRecording() }
+                Haptic.tap()
+                if live { stopRecording(person) } else { startRecording() }
             } label: {
                 ZStack {
                     // The rings are always there and only fade in, so the button's place never depends on them.
@@ -103,7 +104,7 @@ struct DebriefView: View {
                 }
                 .frame(width: 176, height: 176)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel(live ? "Stop recording" : "Record")
             // The timer and the words heard so far. The room for them is kept before recording starts.
             VStack(spacing: 16) {
@@ -311,7 +312,7 @@ struct ClosenessPicker: View {
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(Closeness.allCases) { level in
                 let on = selection == level
-                Button { selection = level } label: {
+                Button { if selection != level { Haptic.pick() }; selection = level } label: {
                     VStack(spacing: 6) {
                         TreeView(health: .healthy, width: 26 + CGFloat(level.rawValue) * 4).opacity(on ? 1 : 0.4)
                         // One line always: "Know a bit" is the longest, and wrapped it sits lower than its neighbours.
@@ -322,7 +323,7 @@ struct ClosenessPicker: View {
                     .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 // Just the level. The little tree is decoration and would otherwise be read out as "Healthy tree".
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(level.title)

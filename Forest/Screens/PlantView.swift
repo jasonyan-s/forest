@@ -21,6 +21,7 @@ struct PlantView: View {
     @State private var phone = ""
     @State private var email = ""
     @State private var planting = false
+    @State private var addingIsland = false
     private enum Field { case name, role }
     /// A new tree opens with the keyboard up on the first empty box, so you can start typing at once.
     @FocusState private var focus: Field?
@@ -75,11 +76,16 @@ struct PlantView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Island").style(.footnote, Theme.secondary)
+                    HStack(spacing: 3) {
+                        Text("Island").style(.footnote, Theme.secondary)
+                        Text("*").font(TextStyle.footnote.font.weight(.semibold)).foregroundStyle(Theme.record).accessibilityLabel("needed")
+                    }
                     FlowLayout(spacing: 8) {
                         ForEach(store.islands) { island in
                             Chip(title: island.name, selected: islandID == island.id) { islandID = island.id }
                         }
+                        // Not the island you want? Make it here; it is picked as soon as it is added.
+                        Chip(title: "New island", tint: Theme.pine, leading: AnyView(Image(systemName: "plus").font(.system(size: 12, weight: .bold)))) { addingIsland = true }
                     }
                 }
 
@@ -119,9 +125,14 @@ struct PlantView: View {
         }
         .background(Theme.paper)
         .scrollDismissesKeyboard(.immediately)
+        .sheet(isPresented: $addingIsland) { NewIslandSheet() }
+        .onChange(of: store.islands.count) { before, now in
+            if now > before, let newest = store.islands.last { islandID = newest.id }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Name, what they do and where you met are needed (the ones with a red star); the rest can wait.
-            let ready = !name.tidied.isEmpty && !role.tidied.isEmpty && !met.tidied.isEmpty && !planting
+            // A tree has to stand somewhere: an island is needed too.
+            let ready = !name.tidied.isEmpty && !role.tidied.isEmpty && !met.tidied.isEmpty && !planting && islandID.flatMap(store.island) != nil
             BigButton(title: editing != nil ? "Save changes" : firstName.isEmpty ? "Plant a tree" : "Plant \(firstName)'s tree") {
                 if editing != nil { saveEdits() } else { plant() }
             }
@@ -234,7 +245,7 @@ struct TreePicker: View {
                     .frame(maxWidth: .infinity, minHeight: 76, alignment: .bottom)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(kind.title) tree")
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)

@@ -60,7 +60,7 @@ struct PersonView: View {
                                     .background(Theme.pineTint, in: Capsule())
                                     .tapArea(vertical: 8)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle())
                             .accessibilityLabel("\(island.name) island")
                         }
                     }
@@ -91,13 +91,13 @@ struct PersonView: View {
                                 .padding(.horizontal, 14).frame(minHeight: 40).background(Theme.pineTint, in: Capsule())
                                 .tapArea(vertical: 2)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         }
                     }
                     .id("leaves")
                     ForEach(person.leaves.sorted { $0.date > $1.date }) { leaf in
                         Button { openLeaf = LeafRef(id: leaf.id) } label: { LeafCard(leaf: leaf) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle())
                             .scaleEffect(leafPulse ? 1.03 : 1)
                     }
 
@@ -155,7 +155,9 @@ struct PersonView: View {
                 LeafSheet(personID: personID, leafID: ref.id) { kind in
                     // Close the sheet first, then push the category page.
                     openLeaf = nil
-                    Task { try? await Task.sleep(for: .milliseconds(350)); category = kind }
+                    // Pushed like every other page, so going on from it to a person keeps the pages in order.
+                    // (The frame-rate test's made-up forest has no tab of its own, so there it opens the old way.)
+                    Task { try? await Task.sleep(for: .milliseconds(350)); if store.isScratch { category = kind } else { app.push(.category(kind)) } }
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -201,6 +203,8 @@ struct PersonView: View {
                             .padding(.horizontal, 9).frame(height: 24)
                             .background(Theme.surface, in: Capsule())
                             .lift(.pill)
+                            // The pill is 24 pt tall; what can be tapped is 44.
+                            .tapArea(vertical: 10)
                             .frame(width: 110, alignment: left ? .trailing : .leading)
                             .offset(x: spot.labelX + (left ? -55 : 55), y: spot.labelY)
                     }
@@ -303,7 +307,7 @@ struct PersonView: View {
             if phone.isEmpty && email.isEmpty {
                 // Nothing to reach them on yet, so the button opens the form where you add it.
                 Button { editing = true } label: { bubble }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityLabel("Add contact details for \(person.firstName)")
             } else {
                 Menu {
@@ -327,7 +331,7 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Theme.pine, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
 
             BigButton(title: "Debrief", tint: Theme.water, icon: "icon-watering-can") { startDebrief(person) }
         }
@@ -395,7 +399,7 @@ struct PersonView: View {
                     }
                     .padding(.horizontal, 14).frame(minHeight: 48).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DimPressStyle())
             }
         }
     }
@@ -546,7 +550,7 @@ struct LeafSheet: View {
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DimPressStyle())
                             .accessibilityValue(todo.done ? "Done" : "Not done")
                         }
                     }
@@ -569,6 +573,7 @@ struct LeafSheet: View {
                     let bringing = store.isBringingUp(leaf.id, person: personID)
                     BigButton(title: bringing ? "Remove from next chat" : "Bring up next chat",
                               tint: bringing ? Theme.secondary : Theme.pine) {
+                        Haptic.pick()
                         store.setBringUp(!bringing, leaf: leaf.id, person: personID)
                     }
                     .padding(.top, 4)
@@ -613,6 +618,7 @@ struct LeafSheet: View {
             }
             let ready = !current.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             BigButton(title: "Save changes") {
+                Haptic.done()
                 store.update(current, person: personID)
                 draft = nil
             }
@@ -654,6 +660,7 @@ struct ChatHistorySheet: View {
                                 let upcoming = !chat.debriefed && chat.date > store.today
                                 Menu {
                                     Button(upcoming ? "Cancel this \(chat.kind.lowercased())" : "Delete chat", systemImage: "trash", role: .destructive) {
+                                        Haptic.warn()
                                         withAnimation(.snappy) { store.deleteChat(chat.id) }
                                     }
                                 } label: {
@@ -738,7 +745,7 @@ struct TodoSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(DimPressStyle())
                         .accessibilityValue(row.todo.done ? "Done" : "Not done")
                     }
                 }

@@ -84,7 +84,7 @@ struct ChatsView: View {
                 .foregroundStyle(Theme.onAccent).padding(.horizontal, 14).frame(minHeight: 44)
                 .background(Theme.water, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
         }
         .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
@@ -94,7 +94,7 @@ struct ChatsView: View {
             PersonRow(person: person, health: store.health(of: person), detail: detail(chat),
                       value: chat.date.shortDay, state: chat.date.clock)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPressStyle())
         .contextMenu { Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
@@ -103,7 +103,7 @@ struct ChatsView: View {
             PersonRow(person: person, health: store.health(of: person), detail: detail(chat), value: chat.date.monthDay,
                       state: chat.leafCount == 0 ? "" : "\(chat.leafCount) \(chat.leafCount == 1 ? "leaf" : "leaves")")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPressStyle())
         .contextMenu { Button("Delete chat", systemImage: "trash", role: .destructive) { remove(chat) } }
     }
 
@@ -126,7 +126,7 @@ struct ChatsView: View {
                                 PersonRow(person: person, health: store.health(of: person), detail: person.role,
                                           value: store.quietValue(person), state: store.health(of: person).title)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RowPressStyle())
                         }
                     } else {
                         Text("No one called “\(typed)” in your forest").style(.subhead, Theme.secondary)

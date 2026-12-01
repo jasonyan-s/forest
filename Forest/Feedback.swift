@@ -46,7 +46,7 @@ struct ToastView: View {
                     Text("Undo").font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.pineTint)
                         .padding(.leading, 8).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             }
         }
         .padding(.leading, toast.health == nil ? 18 : 12).padding(.trailing, 16).frame(minHeight: 46)

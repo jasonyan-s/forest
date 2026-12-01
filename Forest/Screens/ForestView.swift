@@ -6,7 +6,6 @@ struct ForestView: View {
     @Environment(ForestStore.self) private var store
     @Environment(AppState.self) private var app
     @State private var query = ""
-    @State private var namingIsland = false
     @State private var showingHello = false
     @FocusState private var searchFocused: Bool
     @Namespace private var zoomSpace
@@ -63,7 +62,7 @@ struct ForestView: View {
                     ScrollView { results.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.vertical, 8) }
                         .scrollDismissesKeyboard(.immediately)
                 } else {
-                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset, framed: $mapFramed) { namingIsland = true }
+                    ForestMap(zoomSpace: zoomSpace, scale: $mapScale, offset: $mapOffset, framed: $mapFramed) { app.namingIsland = true }
                         // What the four trees mean sits behind an info button in the corner, out of the way of the map.
                         .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen).padding(.leading, Theme.gutter).padding(.bottom, 2) }
                 }
@@ -80,7 +79,6 @@ struct ForestView: View {
             .forestRoutes(zoom: zoomSpace)
             .onAppear { showAskedPerson() }
             .onChange(of: app.showPerson) { showAskedPerson() }
-            .sheet(isPresented: $namingIsland) { NewIslandSheet() }
             .sheet(isPresented: $showingHello) { HelloView() }
         }
     }
@@ -182,7 +180,7 @@ struct ForestView: View {
                     PersonRow(person: match.person, health: store.health(of: match.person), detail: match.line, detailLines: 2,
                               value: store.quietValue(match.person), state: store.health(of: match.person).title)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RowPressStyle())
               }
             }
         }
@@ -291,14 +289,13 @@ struct IslandView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
-                    VStack(alignment: .leading, spacing: 0) {
-                        // One line each, shrinking to fit: beside three buttons a long name at a large text size would break mid-word.
-                        Text(island.name).style(.title).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(store.waterLine(for: people))
-                            .style(.subhead, people.contains { store.health(of: $0).needsWater } ? Theme.alert : Theme.secondary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
+                    // The name alone, on one line, shrinking to fit: beside three buttons a long name at a large text size would break mid-word.
+                    Text(island.name).style(.title).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
+                    // Plant someone straight onto this island: the form opens with the island already picked.
+                    if !store.isScratch {
+                        CircleIconButton(systemName: "plus", label: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
+                    }
                     MoreMenu(label: "More for \(island.name)") {
                         Button("Rename island", systemImage: "pencil") { newName = island.name; renaming = true }
                         Button("Delete island", systemImage: "trash", role: .destructive) { confirmingDelete = true }
@@ -306,7 +303,7 @@ struct IslandView: View {
                 }
                 .alert("Rename island", isPresented: $renaming) {
                     TextField("Name", text: $newName)
-                    Button("Save name") { store.renameIsland(islandID, to: newName) }
+                    Button("Save name") { Haptic.done(); store.renameIsland(islandID, to: newName) }
                     Button("Cancel", role: .cancel) {}
                 }
                 .confirmationDialog(people.isEmpty ? "Delete \(island.name)?" : "Delete \(island.name) and its \(people.count) \(people.count == 1 ? "tree" : "trees")?",
@@ -345,7 +342,7 @@ struct IslandView: View {
                                       value: store.quietValue(person), state: store.health(of: person).title, padded: false)
                                 .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
@@ -357,11 +354,6 @@ struct IslandView: View {
                         .updating($pinch) { value, state, _ in state = value.magnification }
                         .onEnded { value in withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { zoom = min(max(zoom * value.magnification, 1), 2.2) } }
                 )
-
-                // Two facts about the island, said plainly. They were two stat tiles; they did not need boxes.
-                if !people.isEmpty {
-                    Text(facts(people)).style(.subhead, Theme.secondary)
-                }
 
                 SectionTitle("People")
                 if people.isEmpty {
@@ -379,7 +371,7 @@ struct IslandView: View {
                         PersonRow(person: person, health: store.health(of: person), detail: person.role,
                                   value: store.quietValue(person), state: store.health(of: person).title)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowPressStyle())
                 }
             }
             .padding(.horizontal, Theme.gutter)
@@ -400,29 +392,6 @@ struct IslandView: View {
             p.name.localizedCaseInsensitiveContains(q) || p.role.localizedCaseInsensitiveContains(q) || p.met.localizedCaseInsensitiveContains(q)
                 || p.leaves.contains { $0.topic.localizedCaseInsensitiveContains(q) || $0.text.localizedCaseInsensitiveContains(q) || $0.category.title.localizedCaseInsensitiveContains(q) }
         }
-    }
-
-    /// Chats held with these people in the last 120 days, by person.
-    private func chatsThisTerm(_ people: [Person]) -> [(person: Person, count: Int)] {
-        let start = store.today.addingTimeInterval(-120 * 86_400)
-        return people.map { person in
-            (person, store.chats.filter { $0.personID == person.id && $0.debriefed && $0.date > start && $0.date <= store.today }.count)
-        }
-    }
-
-    /// How many chats, and who most of them were with when one person is clearly ahead.
-    /// It counts chats, so it says "most were with", not who is healthiest.
-    private func facts(_ people: [Person]) -> String {
-        let counts = chatsThisTerm(people).sorted { $0.count > $1.count }
-        let total = counts.reduce(0) { $0 + $1.count }
-        guard total > 0 else { return "No chats this term yet." }
-        var line = "\(total) \(total == 1 ? "chat" : "chats") this term."
-        if let top = counts.first, top.count > (counts.dropFirst().first?.count ?? 0) {
-            let parts = top.person.name.split(separator: " ")
-            // "Daniel O." already ends in a full stop.
-            line += parts.count > 1 ? " Most were with \(parts[0]) \(parts[1].prefix(1))." : " Most were with \(top.person.name)."
-        }
-        return line
     }
 }
 
@@ -450,6 +419,7 @@ struct NewIslandSheet: View {
                     .accessibilityLabel("Name")
             }
             BigButton(title: "Add island") {
+                Haptic.done()
                 store.addIsland(named: name)
                 dismiss()
             }

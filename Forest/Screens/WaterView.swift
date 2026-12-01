@@ -52,7 +52,7 @@ struct WaterView: View {
                         }
                         .background(on ? Theme.waterTint : Theme.surface)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowPressStyle())
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
@@ -60,6 +60,7 @@ struct WaterView: View {
             .background(Theme.paper)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BigButton(title: toAdd.isEmpty ? "Add to this week" : "Add \(toAdd.count) to this week", tint: Theme.water) {
+                    Haptic.done()
                     withAnimation(.snappy) { store.addToWater(toAdd) }
                     adding = false
                 }
@@ -124,6 +125,7 @@ struct WaterView: View {
                 BigButton(title: "Add \(picked.count) of \(store.needWater.count) to your calendar", tint: Theme.water) {
                     let order = store.needWater.map(\.id).filter(picked.contains)
                     let made = store.schedule(order)
+                    Haptic.done()
                     withAnimation { justAdded = made; picked = [] }
                     // The same chats go into the phone's own calendar (Apple Calendar, and Google's if that account is on the phone).
                     Task { calendarNote = await PhoneCalendar.add(made, in: store) }
@@ -157,12 +159,13 @@ struct WaterView: View {
                 Button { Haptic.pick(); if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: { label }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
         // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
         .contextMenu {
             if store.extraWater.contains(person.id) {
                 Button("Remove from this week", systemImage: "minus.circle", role: .destructive) {
+                    Haptic.pick()
                     picked.remove(person.id)
                     withAnimation(.snappy) { store.removeFromWater(person.id) }
                 }

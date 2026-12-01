@@ -23,7 +23,7 @@ struct ForestApp: App {
     }
 }
 
-enum Tab: Hashable { case forest, chats, water, plant }
+enum Tab: Hashable { case forest, chats, water }
 
 /// Pushes inside any tab.
 enum Route: Hashable {
@@ -54,7 +54,7 @@ final class AppState {
     /// A person's page and Plan ahead have their own buttons along the bottom, so the tab bar steps aside for them.
     var barHidden: Bool {
         let top: Route? = switch tab {
-        case .forest, .plant: forestPath.last
+        case .forest: forestPath.last
         case .chats: chatsPath.last
         case .water: waterPath.last
         }
@@ -64,11 +64,32 @@ final class AppState {
         }
     }
 
+    /// The pages pushed in the tab you are on.
+    var currentPath: [Route] {
+        get {
+            switch tab {
+            case .forest: forestPath
+            case .chats: chatsPath
+            case .water: waterPath
+            }
+        }
+        set {
+            switch tab {
+            case .forest: forestPath = newValue
+            case .chats: chatsPath = newValue
+            case .water: waterPath = newValue
+            }
+        }
+    }
+
+    /// Pushes a page in the tab you are on.
+    func push(_ route: Route) { currentPath.append(route) }
+
     /// Tapping the tab you are already on goes back to its first page, as the system's tab bar does.
     func select(_ next: Tab) {
         if next == tab {
             switch next {
-            case .forest, .plant: forestPath = []
+            case .forest: forestPath = []
             case .chats: chatsPath = []
             case .water: waterPath = []
             }
@@ -78,6 +99,8 @@ final class AppState {
     }
     var debrief: DebriefTarget?
     var planting = false
+    /// The sheet that names a new island. Opened from the + beside the tab bar, on any tab.
+    var namingIsland = false
     /// Set before `planting` to start the form on a given island.
     var plantOn: UUID?
     /// Set before `planting` to start the form with a name already in it (a search that found no one).
@@ -128,7 +151,7 @@ struct RootView: View {
         // Every tab you have opened stays alive under the one you are on, so switching is instant (no fade,
         // no rebuilding) and each tab is exactly as you left it.
         return ZStack {
-            ForestView().tabLayer(shown: app.tab == .forest || app.tab == .plant)
+            ForestView().tabLayer(shown: app.tab == .forest)
             if app.visited.contains(.chats) { ChatsView().tabLayer(shown: app.tab == .chats) }
             if app.visited.contains(.water) { WaterView().tabLayer(shown: app.tab == .water) }
         }
@@ -136,7 +159,7 @@ struct RootView: View {
         // (A safe-area inset set out here does not reach the views inside a NavigationStack.)
         .overlay(alignment: .bottom) {
             ZStack {
-                // Four labels share the width of the phone, so the bar stops growing a little earlier than the rest.
+                // Three labels and the add button share the width of the phone, so the bar stops growing a little earlier than the rest.
                 if !app.barHidden {
                     TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -174,6 +197,7 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .fullScreenCover(item: $app.debrief) { DebriefView(target: $0) }
         .fullScreenCover(isPresented: $app.planting) { PlantView() }
+        .sheet(isPresented: $app.namingIsland) { NewIslandSheet() }
     }
 }
 
@@ -256,18 +280,31 @@ struct TabBar: View {
     @Namespace private var highlight
 
     var body: some View {
-        // One capsule of the system's Liquid Glass with four equal tabs, the way the system's own tab bar is built.
+        // The system's own arrangement: one capsule of Liquid Glass holding the places you can go (three equal tabs,
+        // Water in the middle), and beside it a separate glass circle for the thing you can do: add.
         // No tab is bigger or a different colour: the one you are on is marked by a tint that slides to it.
-        HStack(spacing: 0) {
-            item(.forest, "Forest", asset: "icon-forest")
-            item(.chats, "Chats", system: "bubble.left")
-            item(.water, "Water", asset: "icon-watering-can", badge: store.needWater.count)
-            item(.plant, "Plant", asset: "icon-sprout")
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                item(.forest, "Forest", asset: "icon-forest")
+                item(.water, "Water", asset: "icon-watering-can", badge: store.needWater.count)
+                item(.chats, "Chats", system: "bubble.left")
+            }
+            .padding(5)
+            // Only the highlight slides between tabs. The screens themselves change at once.
+            .animation(.snappy(duration: 0.25), value: app.tab)
+            .glassEffect(.regular, in: Capsule())
+
+            // Add: a new tree, or a new island to plant on. A menu, so both are one tap away from every tab.
+            Menu {
+                Button("New tree", systemImage: "tree") { app.planting = true }
+                Button("New island", systemImage: "map") { app.namingIsland = true }
+            } label: {
+                Image(systemName: "plus").font(.system(size: 21, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .frame(width: 64, height: 64)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .accessibilityLabel("Add")
         }
-        .padding(5)
-        // Only the highlight slides between tabs. The screens themselves change at once.
-        .animation(.snappy(duration: 0.25), value: app.tab)
-        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 24)
         .frame(height: TabBar.reserved, alignment: .bottom)
     }
@@ -276,7 +313,7 @@ struct TabBar: View {
         let active = app.tab == tab
         return Button {
             Haptic.pick()
-            if tab == .plant { app.planting = true } else { app.select(tab) }
+            app.select(tab)
         } label: {
             VStack(spacing: 2) {
                 Group {
@@ -300,7 +337,7 @@ struct TabBar: View {
             }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(badge > 0 ? "\(title), \(badge) \(badge == 1 ? "needs" : "need") water" : title)
         .accessibilityAddTraits(active ? .isSelected : [])
     }

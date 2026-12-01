@@ -166,7 +166,7 @@ enum IslandCluster {
         var normals: [Point]
 
         init(island w: Double, people: Int, label: Double) {
-            let headroom = min(w / Double(2 * IslandCluster.cells(people)) * 1.5, 110) * 0.95
+            let headroom = min(w / Double(2 * (IslandCluster.cells(people) + 1)) * 1.75, 110) * 0.95
             let h = headroom + w / 2 + 36                    // trees, ground and slab edge, then the 32 pt label tucked up 6
             let top = -h / 2, ground = top + headroom
             let half = label / 2, shoulder = max(half, w * 0.2)

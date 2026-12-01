@@ -14,7 +14,8 @@ struct ForestMap: View {
     /// False until the map has picked its opening zoom. Held by the page, so coming back from an island or a search
     /// keeps the view you left. A caller that sets the zoom itself (the frame-rate test) leaves this out.
     @Binding var framed: Bool
-    /// Leave out where there is nothing to add an island to, and the button is not shown.
+    /// What the empty forest's one button does. With islands on the map there is no button here:
+    /// new islands and new trees come from the + beside the tab bar.
     var onNewIsland: (() -> Void)?
 
     init(zoomSpace: Namespace.ID, scale: Binding<CGFloat>, offset: Binding<CGSize>, framed: Binding<Bool> = .constant(true),
@@ -64,6 +65,8 @@ struct ForestMap: View {
     @State private var moved = 0
 
     static let maxScale: CGFloat = 3.2
+    /// A little further out than "everything fits", so the whole forest sits on screen with room round it.
+    static let minScale: CGFloat = 0.72
     /// How much of the screen's width the biggest island takes when the map first opens.
     private static let opening: CGFloat = 0.72
     /// How the map comes to rest: after a pull past the edge, and when a pinch ends out of bounds.
@@ -93,7 +96,7 @@ struct ForestMap: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let live = min(max(scale * (zoom?.by ?? 1), 1), Self.maxScale)
+            let live = min(max(scale * (zoom?.by ?? 1), Self.minScale), Self.maxScale)
             // A drag pans the map, unless an island is lifted: then the map holds still and the island moves.
             let move = lifted == nil ? pan : .zero
             let held = anchored(offset, from: scale, to: live, about: zoom?.at, in: size)
@@ -111,7 +114,7 @@ struct ForestMap: View {
                     let slot = Slot(centre: island.spotX.flatMap { x in island.spotY.map { CGPoint(x: x * size.width, y: $0 * size.height) } } ?? placed.centre,
                                     width: placed.width, home: placed.home)
                     // Zoomed out past the opening zoom, the name shrinks with its island so it does not cover the neighbours.
-                    let labelScale = min(1, max(0.5, live / max(slot.home, 1)))
+                    let labelScale = min(1, max(0.42, live / max(slot.home, 1)))
                     let held = lifted == island.id
                     let width = slot.width * live
                     let count = store.people(on: island).count
@@ -283,12 +286,6 @@ struct ForestMap: View {
                 withAnimation(shown.isEmpty || reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.5, dampingFraction: 0.82)) { shown = fresh }
                 await startBobbing()
             }
-            // "New island" is an option, not a place: it stays at the bottom, in the middle, while the world moves under it.
-            .overlay(alignment: .bottom) {
-                if !store.islands.isEmpty, let onNewIsland {
-                    NewIslandButton(action: onNewIsland).padding(.bottom, 2)
-                }
-            }
             .task(id: scale) {
                 guard abs(scale - drawn) > 0.001 else { return }
                 // Wait for the zoom animation to finish before touching the layout.
@@ -336,7 +333,7 @@ struct ForestMap: View {
     /// A pinch is over. First the map takes the zoom and the pan exactly as the fingers left them, with no animation,
     /// so nothing moves; then only the pan eases back into bounds.
     private func endPinch(_ pinch: Pinch, in size: CGSize) {
-        let next = min(max(scale * pinch.by, 1), Self.maxScale)
+        let next = min(max(scale * pinch.by, Self.minScale), Self.maxScale)
         // The spot between the fingers stays where it was, so the pan moves with the zoom.
         let landed = anchored(offset, from: scale, to: next, about: pinch.at, in: size)
         var quiet = Transaction()

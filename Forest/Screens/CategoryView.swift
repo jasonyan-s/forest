@@ -6,21 +6,24 @@ import SwiftUI
 struct CategoryView: View {
     @Environment(ForestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var app
     @State private var category: LeafCategory
 
     init(category: LeafCategory) { _category = State(initialValue: category) }
 
+    /// Goes to a person's page. If you came here from that same page, it goes back to it instead of stacking a second copy on top.
+    private func open(_ id: UUID) {
+        let path = app.currentPath
+        if path.count >= 2, path[path.count - 2] == .person(id) { dismiss() } else { app.push(.person(id)) }
+    }
+
     var body: some View {
         let found = store.leaves(in: category)
-        let people = Set(found.map(\.person.id)).count
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     CircleIconButton(systemName: "chevron.left", label: "Back") { dismiss() }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(category.title) leaves").style(.title).lineLimit(1).minimumScaleFactor(0.7)
-                        Text("\(found.count) from \(people) \(people == 1 ? "person" : "people")").style(.subhead, Theme.secondary)
-                    }
+                    Text("\(category.title) leaves").style(.title).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
                     LeafIcon(category: category, size: 36)
                 }
@@ -47,7 +50,8 @@ struct CategoryView: View {
                 }
 
                 ForEach(found, id: \.leaf.id) { item in
-                    NavigationLink(value: Route.person(item.person.id)) {
+                    // The card is for reading. Only the arrow at its right goes anywhere: to that person's page.
+                    HStack(alignment: .center, spacing: 8) {
                         VStack(alignment: .leading, spacing: 8) {
                             PersonRow(person: item.person, health: store.health(of: item.person),
                                       detail: store.island(item.person.islandID)?.name ?? "", value: item.leaf.date.monthDay, padded: false)
@@ -55,9 +59,21 @@ struct CategoryView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14).card()
+                        .accessibilityElement(children: .combine)
+                        let arrow = Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.ink)
+                            .frame(width: 32, height: 32).background(Theme.sunken, in: Circle())
+                            .tapArea(horizontal: 6, vertical: 6)
+                        Group {
+                            if store.isScratch {
+                                NavigationLink(value: Route.person(item.person.id)) { arrow }
+                            } else {
+                                Button { open(item.person.id) } label: { arrow }
+                            }
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Open \(item.person.firstName)’s page")
                     }
-                    .buttonStyle(.plain)
+                    .padding(14).card()
                 }
             }
             .padding(.horizontal, Theme.gutter)

@@ -349,7 +349,10 @@ struct IslandTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var n: Int { max(2, Int(Double(trees.count).squareRoot().rounded(.up))) }
-    private var a: CGFloat { width / CGFloat(2 * n) }      // half a cell, across
+    /// Plots along each side of the ground: one more than the trees use. The trees stand on the inner plots,
+    /// so there is half a plot of open grass all the way round and no tree hangs over an edge.
+    private var m: Int { n + 1 }
+    private var a: CGFloat { width / CGFloat(2 * m) }      // half a cell, across
     private var b: CGFloat { a * 0.5 }                      // half a cell, down
     /// How deep the slab of earth under the grass is. Left out, it grows with the island (`depth`).
     var thickness: CGFloat?
@@ -357,12 +360,12 @@ struct IslandTile: View {
     /// The earth under an island: about a fourteenth of its width. A plain share of the width, with no least depth,
     /// so an island stretched while you pinch and the same island laid out again at that size are the same picture.
     static func depth(width: CGFloat) -> CGFloat { width * 0.07 }
-    private var treeWidth: CGFloat { min(a * 1.5, 110) }
+    private var treeWidth: CGFloat { min(a * 1.75, 110) }
     private var headroom: CGFloat { treeWidth * 0.95 }
     /// The height a tile of this width takes with this many trees, for callers that need it before building one.
     static func height(width: CGFloat, count: Int, thickness: CGFloat? = nil) -> CGFloat {
         let n = max(2, Int(Double(count).squareRoot().rounded(.up)))
-        return min(width / CGFloat(2 * n) * 1.5, 110) * 0.95 + width / 2 + (thickness ?? depth(width: width))
+        return min(width / CGFloat(2 * (n + 1)) * 1.75, 110) * 0.95 + width / 2 + (thickness ?? depth(width: width))
     }
 
     /// The tile's full height, and how far down it the middle of the ground sits.
@@ -395,7 +398,8 @@ struct IslandTile: View {
         let (i, j) = plot(index)
         let (r1, r2, r3) = chance(id)
         let di = (r1 - 0.5) * 0.5, dj = (r2 - 0.5) * 0.5
-        let x = CGFloat(i) + 0.5 + di, y = CGFloat(j) + 0.5 + dj
+        // The trees' plots start half a plot in from the ground's edge.
+        let x = CGFloat(i) + 1 + di, y = CGFloat(j) + 1 + dj
         return (ground(x, y), x + y, treeWidth * (0.88 + r3 * 0.26))
     }
 
@@ -438,8 +442,8 @@ struct IslandTile: View {
                         seed = seed &* 6364136223846793005 &+ 1442695040888963407
                         return CGFloat((seed >> 33) % 1000) / 1000
                     }
-                    for _ in 0..<(n * 2 + 1) {
-                        let at = self.ground(next() * CGFloat(n), next() * CGFloat(n))
+                    for _ in 0..<(m * 2 + 1) {
+                        let at = self.ground(next() * CGFloat(m), next() * CGFloat(m))
                         let w = a * (0.9 + next() * 1.1)
                         layer.fill(Path(ellipseIn: CGRect(x: at.x - w / 2, y: at.y - w / 4, width: w, height: w / 2)),
                                    with: .color(Theme.meadowEdge.opacity(0.32)))
@@ -472,7 +476,7 @@ struct IslandTile: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .allowsHitTesting(onTap != nil)
                 .accessibilityLabel("\(tree.name), \(tree.health.title)")
                 // Trees grow out of the ground one after another when the island appears.
@@ -497,7 +501,8 @@ struct Chip: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        // Picking a chip is a switch, so it gives the small tick you feel when a picker changes.
+        Button { if !selected { Haptic.pick() }; action() } label: {
             HStack(spacing: 6) {
                 if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
                 if let leading { leading }
@@ -551,6 +556,25 @@ struct PressStyle: ButtonStyle {
                 .opacity(down && reduceMotion ? 0.7 : 1)
                 .animation(down ? .snappy(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.5), value: down)
         }
+    }
+}
+
+/// A row in a list: the row darkens a little under the finger, the way a row in a system list does.
+/// It comes on at once and fades off, so a quick tap still shows.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay { Theme.ink.opacity(configuration.isPressed ? 0.07 : 0).allowsHitTesting(false) }
+            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.25), value: configuration.isPressed)
+    }
+}
+
+/// A plain line you can tap that has no box of its own (a to-do, a contact line): its content dims under the finger.
+struct DimPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.45 : 1)
+            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.25), value: configuration.isPressed)
     }
 }
 
@@ -614,7 +638,7 @@ struct CircleIconButton: View {
             Image(systemName: systemName).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 44).background(Theme.sunken, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(label)
     }
 }

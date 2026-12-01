@@ -50,6 +50,7 @@ struct PlanAheadView: View {
                         RowGroup(items: icebreakers) { question in
                             let done = copied == question
                             Button {
+                                Haptic.pick()
                                 UIPasteboard.general.string = question
                                 withAnimation(.snappy) { copied = question }
                             } label: {
@@ -62,7 +63,7 @@ struct PlanAheadView: View {
                                 }
                                 .padding(14).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DimPressStyle())
                             .accessibilityLabel(question)
                             .accessibilityHint(done ? "Copied" : "Copies the question")
                         }
@@ -90,7 +91,7 @@ struct PlanAheadView: View {
                             }
                             .padding(16).card(fill: on ? Theme.pineTint : Theme.surface)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                     if loading {
@@ -151,6 +152,7 @@ struct PlanAheadView: View {
 
     /// Saves the ticked items as the list for the next chat. They show on the Next chat card on the person's page.
     private func take(_ person: Person) {
+        Haptic.done()
         store.setTalkingPoints(points(for: person).filter { chosen.contains($0.id) }, for: person.id)
         dismiss()
     }
