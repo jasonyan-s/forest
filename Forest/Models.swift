@@ -203,6 +203,8 @@ struct Chat: Identifiable, Codable, Hashable {
     var debriefed = false
     var transcript = ""
     var leafCount = 0
+    /// The matching event in the phone's calendar, when Forest put one there. Kept so a rescheduled chat can move it.
+    var eventID: String?
 }
 
 struct Island: Identifiable, Codable, Hashable {

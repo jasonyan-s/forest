@@ -95,7 +95,10 @@ struct ChatsView: View {
                       value: chat.date.shortDay, state: chat.date.clock)
         }
         .buttonStyle(RowPressStyle())
-        .contextMenu { Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { remove(chat) } }
+        .contextMenu {
+            Button("Reschedule", systemImage: "calendar.badge.clock") { app.rescheduling = chat }
+            Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { remove(chat) }
+        }
     }
 
     private func earlier(_ chat: Chat, _ person: Person) -> some View {

@@ -163,6 +163,7 @@ struct WaterView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
         // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
         .contextMenu {
+            if let upcoming { Button("Reschedule", systemImage: "calendar.badge.clock") { app.rescheduling = upcoming } }
             if store.extraWater.contains(person.id) {
                 Button("Remove from this week", systemImage: "minus.circle", role: .destructive) {
                     Haptic.pick()
@@ -179,10 +180,18 @@ struct WaterView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header("On your calendar", canAdd: false)
-                RowGroup(items: justAdded) { chat in
+                // Each was given the next free lunchtime. Tap one to move it to a day and time that suits.
+                RowGroup(items: justAdded.compactMap { made in store.chats.first { $0.id == made.id } }) { chat in
                     if let person = store.person(chat.personID) {
-                        PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? chat.kind, detailLines: 2,
-                                  value: chat.date.shortDay, state: chat.date.clock)
+                        Button { app.rescheduling = chat } label: {
+                            PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? chat.kind, detailLines: 2,
+                                      value: chat.date.shortDay, state: chat.date.clock) {
+                                Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
+                                    .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
+                            }
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityHint("Reschedule")
                     }
                 }
                 // Whether they also reached the phone's calendar, and what to do if they did not.
@@ -216,5 +225,57 @@ struct WaterView: View {
 
     private var nextMonday: Date {
         Calendar.current.nextDate(after: .now, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? .now
+    }
+}
+
+/// Moves a booked chat to another day and time. The phone's calendar event moves with it when Forest made that event.
+struct RescheduleSheet: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    var chat: Chat
+    @State private var date: Date
+
+    init(chat: Chat) {
+        self.chat = chat
+        _date = State(initialValue: chat.date)
+    }
+
+    var body: some View {
+        let person = store.person(chat.personID)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                Text("\(chat.kind) with \(person?.firstName ?? "them")").style(.title).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            DatePicker("New day and time", selection: $date, in: store.today..., displayedComponents: [.date, .hourAndMinute])
+                .datePickerStyle(.graphical)
+                .tint(Theme.water)
+                .labelsHidden()
+            Spacer(minLength: 0)
+            let changed = abs(date.timeIntervalSince(chat.date)) > 59
+            BigButton(title: "Move to \(date.shortDay), \(date.clock)", tint: Theme.water) {
+                let old = chat.date
+                store.reschedule(chat.id, to: date)
+                dismiss()
+                Task {
+                    let result = await PhoneCalendar.move(chat, to: date)
+                    // Say plainly whether the phone's calendar followed. Short enough to fit beside Undo.
+                    let line = switch result {
+                    case .moved: "Moved to \(date.shortDay). Calendar updated"
+                    case .notInCalendar: "Moved to \(date.shortDay)"
+                    case .byHand: "Moved here. Update your calendar"
+                    }
+                    app.confirm(line) { [store] in
+                        store.reschedule(chat.id, to: old)
+                        Task { _ = await PhoneCalendar.move(chat, to: old) }
+                    }
+                }
+            }
+            .disabled(!changed).opacity(changed ? 1 : 0.4)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.top, 20).padding(.bottom, 8)
+        .background(Theme.paper)
+        .presentationDetents([.large])
     }
 }

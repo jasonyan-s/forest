@@ -99,6 +99,8 @@ final class AppState {
     }
     var debrief: DebriefTarget?
     var planting = false
+    /// The booked chat being moved to another time, if any. Set from anywhere a booked chat shows.
+    var rescheduling: Chat?
     /// The sheet that names a new island. Opened from the + on the Forest page.
     var namingIsland = false
     /// Set before `planting` to start the form on a given island.
@@ -198,6 +200,7 @@ struct RootView: View {
         .fullScreenCover(item: $app.debrief) { DebriefView(target: $0) }
         .fullScreenCover(isPresented: $app.planting) { PlantView() }
         .sheet(isPresented: $app.namingIsland) { NewIslandSheet() }
+        .sheet(item: $app.rescheduling) { RescheduleSheet(chat: $0) }
     }
 }
 

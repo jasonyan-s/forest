@@ -322,6 +322,20 @@ final class ForestStore {
     }
 
     /// Cancels a chat that is coming up, or removes one from the record. Leaves it grew stay.
+    /// Moves a booked chat to another day or time.
+    func reschedule(_ id: UUID, to date: Date) {
+        guard let i = chats.firstIndex(where: { $0.id == id }) else { return }
+        chats[i].date = date
+        save()
+    }
+
+    /// Remembers which calendar event belongs to a chat.
+    func setEvent(_ eventID: String, for id: UUID) {
+        guard let i = chats.firstIndex(where: { $0.id == id }) else { return }
+        chats[i].eventID = eventID
+        save()
+    }
+
     func deleteChat(_ id: UUID) {
         chats.removeAll { $0.id == id }
         save()
