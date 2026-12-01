@@ -33,27 +33,27 @@ enum SampleNetwork {
     ]
 
     static let rows = """
-    prof|Helen Abernathy|Professor, teaches CIS 1210 (Algorithms)|k|90|20|Office hours|Levine Hall|Lecturer for CIS 1210 this fall||college~Reading group~Takes two sophomores a year into her algorithms reading group. Email her a paper you liked, not a résumé.~Email her the paper on cuckoo hashing
-    prof|Marcus Feldman|Professor, teaches CIS 1200 (Programming Languages)|k|90|75|Office hours|Levine Hall|Lecturer for CIS 1200 last spring||tech~OCaml~Says the students who do well in CIS 1200 write the types first and the code second.
+    prof|Helen Abernathy|Professor, teaches CIS 1210 (Algorithms)|k|90|20|Office hours|Levine Hall|Met as your lecturer for CIS 1210 this fall||college~Reading group~Takes two sophomores a year into her algorithms reading group. Email her a paper you liked, not a résumé.~Email her the paper on cuckoo hashing
+    prof|Marcus Feldman|Professor, teaches CIS 1200 (Programming Languages)|k|90|75|Office hours|Levine Hall|Met as your lecturer for CIS 1200 last spring||tech~OCaml~Says the students who do well in CIS 1200 write the types first and the code second.
     prof|Ananya Krishnan|Associate Professor, machine learning|f|28|12|Office hours|Amy Gutmann Hall|Met at her talk on fairness in machine learning||career~PhD or industry~Do a summer of research before deciding on a PhD. One summer tells you more than any advice.;;college~CIS 5200~Sophomores can take CIS 5200 with a permit if they have linear algebra. She signs permits in the first week only.~Ask her for a CIS 5200 permit in January
-    prof|Robert Halloran|Senior Lecturer, teaches CIS 2400 (Systems)|k|90|40|Office hours|Moore Building|Lecturer for CIS 2400 this fall||tech~Debugging~Use gdb before you ask. He will ask what gdb told you.
+    prof|Robert Halloran|Senior Lecturer, teaches CIS 2400 (Systems)|k|90|40|Office hours|Moore Building|Met as your lecturer for CIS 2400 this fall||tech~Debugging~Use gdb before you ask. He will ask what gdb told you.
     prof|Wei-Ling Tan|Assistant Professor, human-computer interaction|f|28|33|Coffee|Levine Hall|Met at the HCI seminar||career~HCI research~Her lab runs user studies every spring and pays undergraduates to help. Applications open in December.~Apply to her spring user-study team
-    prof|Dmitri Volkov|Professor, teaches MATH 2400 (Linear Algebra)|j|90|60|Office hours|David Rittenhouse Lab|Lecturer for MATH 2400 this fall||college~Proofs~Write the proof in words first. Symbols come last.
-    prof|Carolyn Whitfield|Academic Advisor, Penn Engineering|k|90|30|Meeting|Towne Building|Assigned as your advisor in first year||admin~Course plan~A CIS major with a Wharton minor fits if you take five courses in junior fall.~Send her the four-year plan draft
+    prof|Dmitri Volkov|Professor, teaches MATH 2400 (Linear Algebra)|j|90|60|Office hours|David Rittenhouse Lab|Met as your lecturer for MATH 2400 this fall||college~Proofs~Write the proof in words first. Symbols come last.
+    prof|Carolyn Whitfield|Academic Advisor, Penn Engineering|k|90|30|Meeting|Towne Building|Met as your advisor in first year||admin~Course plan~A CIS major with a Wharton minor fits if you take five courses in junior fall.~Send her the four-year plan draft
     prof|James Oduya|Professor, computer security|k|90|15|Office hours|Levine Hall|Met at the security club's guest lecture||tech~Capture the flag~Play picoCTF with the Penn team before taking his security course. It makes the first month easy.
-    prof|Elena Vasquez|Lecturer, teaches CIS 4120 (UI/UX)|f|28|5|Office hours|Levine Hall|Lecturer for CIS 4120 this fall||career~Portfolio~A case study should show what you threw away, not only the final screens.;;tech~Prototyping~Test on a real phone by week three. The simulator hides every thumb problem.
+    prof|Elena Vasquez|Lecturer, teaches CIS 4120 (UI/UX)|f|28|5|Office hours|Levine Hall|Met as your lecturer for CIS 4120 this fall||career~Portfolio~A case study should show what you threw away, not only the final screens.;;tech~Prototyping~Test on a real phone by week three. The simulator hides every thumb problem.
     prof|Thomas Brennan|Professor at Wharton, teaches STAT 4300|j|90|-|||Met at the statistics department open house||
     prof|Yusuf Demir|Assistant Professor, robotics, GRASP Lab|k|90|60|Meeting|Levine Hall|Met at the GRASP Lab open day||tech~Robotics~The GRASP Lab takes sophomores who can already use ROS. Do the online tutorials first.
-    prof|Margaret O’Connell|Professor, teaches the first-year writing seminar|k|90|70|Office hours|Fisher-Bennett Hall|Lecturer for your writing seminar last year||books~Writing~Cut the first paragraph of every draft. The essay usually starts in the second.
+    prof|Margaret O’Connell|Professor, teaches the first-year writing seminar|k|90|70|Office hours|Fisher-Bennett Hall|Met as your lecturer for the writing seminar last year||books~Writing~Cut the first paragraph of every draft. The essay usually starts in the second.
     classes|Aisha Rahman|Sophomore in CIS at Penn|c|14|3|Study group|Levine Hall|Met in the CIS 1210 lecture||college~Homework~Starts every homework the day it is released and does one problem a day.;;food~Lunch~The cart on 38th and Spruce gives extra rice if you ask before noon.
     classes|Lucas Ferreira|Sophomore in Computer Engineering at Penn|f|21|10|Coffee|Houston Hall|Met in the CIS 2400 lab||tech~Arduino~Has spare Arduino kits from ESE 1500 and lends them out.
-    classes|Hye-jin Choi|Junior in CIS, TA for CIS 1200|k|28|18|Office hours|Levine Hall|Your TA last spring|Ethan Caldwell|college~Becoming a TA~TA applications open in March. They ask for your grade and one professor’s word.~Apply to be a TA for CIS 1200 in March
+    classes|Hye-jin Choi|Junior in CIS, TA for CIS 1200|k|28|18|Office hours|Levine Hall|Met as your TA last spring|Ethan Caldwell|college~Becoming a TA~TA applications open in March. They ask for your grade and one professor’s word.~Apply to be a TA for CIS 1200 in March
     classes|Noah Goldberg|Sophomore in Networked and Social Systems at Penn|f|21|25|Coffee|Saxbys|Met in the CIS 1600 recitation||college~NETS or CIS~NETS has two fewer systems courses and two more economics ones. He switched for the game theory.
     classes|Fatima Al-Sayed|Sophomore in Bioengineering at Penn|k|28|8|Study group|Van Pelt Library|Met in the MATH 2400 study group||health~Sleep~Stops working at midnight during exams, no matter what. Her grades went up.
-    classes|Ethan Caldwell|Senior in CIS, head TA for CIS 1210|k|28|14|Office hours|Levine Hall|Head TA for CIS 1210 this fall||college~Recitation~Recitation problems come back on the midterm almost word for word.
+    classes|Ethan Caldwell|Senior in CIS, head TA for CIS 1210|k|28|14|Office hours|Levine Hall|Met as head TA for CIS 1210 this fall||college~Recitation~Recitation problems come back on the midterm almost word for word.
     classes|Zara Hussain|Sophomore in CIS and Cognitive Science at Penn|f|21|6|Coffee|United By Blue|Met in the CIS 4120 project team||books~Design~Lent you ‘The Design of Everyday Things’. Wants it back by winter break.~Give back her copy of The Design of Everyday Things
     classes|Mateo Rossi|Exchange student from Milan, studies CIS|k|28|30|Lunch|Houston Hall|Met in the CIS 2400 lecture||travel~Italy~Visit Bologna over Rome if you only have three days. Better food, no queues.
-    classes|Olivia Bennett|Sophomore in Mathematics at Penn|j|28|-|||Sat next to her in MATH 2400||
+    classes|Olivia Bennett|Sophomore in Mathematics at Penn|j|28|-|||Met in MATH 2400, in the next seat||
     classes|Tunde Adeyemi|Sophomore in CIS at Penn|f|21|2|Lunch|Houston Hall|Met in the CIS 1210 recitation||tech~Side project~Building a Penn course planner in Swift and wants someone to do the design.~Send him the course planner mockups
     lab|Priyanka Desai|PhD student, machine learning lab|f|21|7|Meeting|Amy Gutmann Hall|Met when you emailed the lab about research|Ananya Krishnan|tech~Reading papers~Read the abstract, the figures, then the conclusion. Only read the rest if you still care.;;career~Research~Offered a small project on data labelling for spring if you can give six hours a week.~Tell her if you can do six hours a week in spring
     lab|Gabriel Moreau|Postdoc, natural language processing group|k|28|20|Coffee|Amy Gutmann Hall|Met at the lab’s Friday reading group|Priyanka Desai|tech~PyTorch~Write the data loader first and print one batch. Most bugs are in the data.
@@ -107,7 +107,7 @@ enum SampleNetwork {
     startup|Diego Fuentes|Founder in residence at Venture Lab|k|28|26|Coffee|Tangen Hall|Met at Venture Lab office hours||career~Venture Lab~Venture Lab gives free desk space and a small grant to student teams.
     startup|Freya Andersson|Engineer at Notion, New York|k|28|54|Call||Met at a Penn alumni panel||tech~Writing~Engineers who write clear documents get promoted faster.
     startup|Jordan Ellis|Angel investor, Penn class of 2012|m|90|20|Call||Met through Clara J.|Clara Jensen|money~Equity~Ask what percentage of the company your options are, not how many there are.
-    recruiting|Patricia Gomez|Career Advisor at Penn Career Services|k|28|10|Meeting|McNeil Building|Booked through Career Services||career~Résumé~One page, no summary line, projects above coursework.
+    recruiting|Patricia Gomez|Career Advisor at Penn Career Services|k|28|10|Meeting|McNeil Building|Met through Career Services||career~Résumé~One page, no summary line, projects above coursework.
     recruiting|Hassan Farouk|University Recruiter at Google|j|28|20|Call||Met at the fall career fair||career~Timeline~Google intern postings open in late August and close when full, not on a date.
     recruiting|Michelle Tran|Recruiter at Two Sigma|j|28|-|||Met at the Engineering career day||
     recruiting|Owen Fitzgerald|Senior in CIS, interned at Meta|f|21|13|Coffee|Saxbys|Met through Priya R.|Priya Raman|career~Mock interviews~Offered to run a mock interview before your first round.~Book a mock interview with Owen
@@ -122,7 +122,7 @@ enum SampleNetwork {
     clubs|Bianca Santos|Director of Penn Dance|k|28|12|Coffee|Saxbys|Met through a hallmate||wellbeing~Balance~Keeps one activity that has nothing to do with her major. Says it is why she is not worn out.
     clubs|Rishi Agarwal|Head of the Penn Data Science Group|j|28|-|||Met at the activities fair||
     clubs|Tessa Morgan|Coach of Penn Club Running|k|28|61|Run|The Palestra|Met at a Sunday long run||health~Running~Long runs are Sunday at 9 from the Palestra. All paces.
-    friends|Jack Sullivan|Roommate, Sophomore in Mechanical Engineering|c|14|1|Dinner|Hill House|Assigned as roommates in first year||life~Housing~Wants to sign the lease on the 41st Street house by December.~Decide on the 41st Street lease;;food~Cooking~Makes a good chilli. Promised the recipe.
+    friends|Jack Sullivan|Roommate, Sophomore in Mechanical Engineering|c|14|1|Dinner|Hill House|Met as roommates in first year||life~Housing~Wants to sign the lease on the 41st Street house by December.~Decide on the 41st Street lease;;food~Cooking~Makes a good chilli. Promised the recipe.
     friends|Amelia Clarke|Sophomore in Nursing at Penn|c|14|6|Coffee|Saxbys|Met in the first-year hall||health~Flu shots~Free flu shots at Student Health until the end of term.
     friends|Min-jun Kang|Sophomore at Wharton|c|14|4|Dinner|Han Dynasty|Met in the first-year hall||money~Budgeting~Tracks every dollar in a spreadsheet. Offered to share the template.
     friends|Layla Mansour|Sophomore in Architecture at Penn|f|14|18|Coffee|Meyerson Hall|Met at orientation||life~Studio~Lives in the studio during reviews. Bring her coffee, not questions.
@@ -135,7 +135,7 @@ enum SampleNetwork {
     friends|Ryan O’Brien|Sophomore in Finance at Wharton|f|14|21|Lunch|Huntsman Hall|Met through Min-jun K.|Min-jun Kang|money~Paper trading~Runs a paper-trading league with friends. The prize is bragging rights.
     friends|Hana Kobayashi|Sophomore in Linguistics at Penn|f|14|7|Coffee|Saxbys|Met in a Japanese class||languages~Japanese~Offered to practise Japanese over lunch once a week.~Set a weekly Japanese lunch with Hana
     friends|Sebastian Cruz|Sophomore in Music at Penn|k|14|10|Coffee|Houston Hall|Met through Chiara R.|Chiara Romano|life~Concert~Plays cello in the Penn Symphony. The winter concert is on 6 December.
-    friends|Tara Singh|Junior in CIS, your first-year RA|f|28|15|Coffee|Saxbys|Your RA in first year||life~Sophomore year~Says sophomore year is when to try the thing you are scared of.
+    friends|Tara Singh|Junior in CIS, your first-year RA|f|28|15|Coffee|Saxbys|Met as your RA in first year||life~Sophomore year~Says sophomore year is when to try the thing you are scared of.
     friends|Luke Anderson|Sophomore in Chemistry at Penn|k|14|-|||Met at a hall barbecue||
     friends|Esther Cohen|Sophomore in Philosophy at Penn|f|14|3|Walk|Schuylkill River Trail|Met in the writing seminar||wellbeing~Walks~Walks the Schuylkill trail every Sunday morning and likes company.
     home|Mum|Family, back home|c|14|3|Call||Family||life~Flights~Wants your flight home as soon as it is booked.~Send Mum the flight details;;food~Dumplings~Her dumpling recipe: more ginger than you think.
@@ -143,7 +143,7 @@ enum SampleNetwork {
     home|Nan|Family, back home|c|28|24|Call||Family||life~Postcards~Likes a postcard more than a call. Send one from Philadelphia.~Post Nan a card from Philadelphia
     home|Chris Walker|Best friend from high school, studies at Michigan|c|14|12|Call||Met in year seven||life~Winter break~Home from 18 December. Wants the old Friday basketball game back.
     home|Jenny Lim|High school friend, studies at NYU|f|28|19|Call||Met in high school||travel~New York~Has a couch in the East Village any weekend you want to visit.
-    home|Mr Harrison|High school computer science teacher|m|90|95|Call||Taught your first programming class||career~Speaking~Asked you to speak to his class about studying computer science at Penn.~Reply to Mr Harrison about speaking to his class
+    home|Mr Harrison|High school computer science teacher|m|90|95|Call||Met in his programming class at school||career~Speaking~Asked you to speak to his class about studying computer science at Penn.~Reply to Mr Harrison about speaking to his class
     home|Sarah Mitchell|High school friend, on a gap year in Berlin|f|28|20|Call||Met in high school||travel~Berlin~Says to come in spring. In winter it is dark by four.
     home|Alex Whitlock|Cousin, software engineer in Toronto|f|28|14|Call||Family||career~First job~Took the smaller company and learned more in a year than friends at big ones.
     work|Stephanie Russo|Product Manager at Comcast|k|28|20|Call||Met on your summer internship|Hannah Lee|career~Product~Asks every intern to write one page on what they shipped. Keep yours.
@@ -151,7 +151,7 @@ enum SampleNetwork {
     work|Monica Alvarez|HR Partner at Comcast|j|28|48|Call||Met on your summer internship||admin~Return offers~Return-offer letters go out in September. Check the Comcast email, not Penn’s.
     work|Trevor Hughes|Fellow intern, junior at Drexel|f|21|15|Lunch|Reading Terminal Market|Met on your summer internship||food~Lunch~Reading Terminal on Fridays. Get there before noon.
     work|Angela Wu|Director of Engineering at Comcast|j|90|80|Meeting|Comcast Technology Center|Met on your summer internship|Hannah Lee|career~Meetings~Says the interns she remembers asked one good question in every meeting.
-    alumni|Rebecca Stein|Penn class of 2015, Engineering Director at Dropbox|m|90|30|Call||Matched through the Penn alumni mentoring programme||career~Mentoring~Happy to talk once a term. Wants a short update first so the call is useful.~Send Rebecca a term update
+    alumni|Rebecca Stein|Penn class of 2015, Engineering Director at Dropbox|m|90|30|Call||Met through the Penn alumni mentoring programme||career~Mentoring~Happy to talk once a term. Wants a short update first so the call is useful.~Send Rebecca a term update
     alumni|Michael Adebayo|Penn class of 2019, Senior Engineer at Uber|k|28|22|Call||Met at a Penn alumni panel||career~First two years~Change teams once in the first two years. You learn what good looks like.
     alumni|Joanna Seo|Penn class of 2020, Product Manager at Shopify|k|28|22|Call||Met at a Penn alumni panel||career~Engineer to product~Moved to product after two years of engineering. Says those years made her credible.
     alumni|Victor Hernandez|Penn class of 2010, CTO of a health startup|m|90|100|Call||Met at the Penn alumni mixer in New York||health~Health software~Health software moves slowly but the problems are real. He hires Penn interns each summer.
@@ -163,7 +163,7 @@ enum SampleNetwork {
     alumni|Paul Schneider|Penn class of 2008, Professor at Carnegie Mellon|k|90|80|Call||Met at a Penn Engineering alumni talk||college~Master’s~Carnegie Mellon’s master’s takes Penn students with research experience. Write to him in junior year.
     travel|Marta Kowalczyk|Exchange student from Warsaw|f|14|10|Coffee|Saxbys|Met at the exchange students’ welcome||travel~Poland~Kraków over Warsaw for a first visit. Go in May.
     travel|Liam Doherty|Student at Trinity College Dublin|k|28|40|Call||Met in a hostel in Lisbon||travel~Dublin~Has a spare room in Dublin over the summer.
-    travel|Akira Mori|Advisor at Penn Abroad|k|90|35|Meeting|Penn Abroad office|Booked through Penn Abroad||admin~Study abroad~The deadline for a spring exchange is 1 October. Credits transfer if the syllabus is approved first.
+    travel|Akira Mori|Advisor at Penn Abroad|k|90|35|Meeting|Penn Abroad office|Met through Penn Abroad||admin~Study abroad~The deadline for a spring exchange is 1 October. Credits transfer if the syllabus is approved first.
     travel|Valentina Greco|Friend from the Rome summer programme|f|28|21|Call||Met on the Rome summer programme||food~Rome~Sends her list of where to eat near Trastevere to anyone who asks.~Ask Valentina for her Trastevere list
     """
 }

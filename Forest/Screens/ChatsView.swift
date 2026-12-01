@@ -9,7 +9,8 @@ struct ChatsView: View {
     @State private var pickerQuery = ""
 
     var body: some View {
-        NavigationStack {
+        @Bindable var app = app
+        return NavigationStack(path: $app.chatsPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {

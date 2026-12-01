@@ -41,9 +41,41 @@ struct DebriefTarget: Identifiable {
 
 @Observable
 final class AppState {
-    var tab: Tab = .forest
-    /// Screens with their own bottom bar raise this while they are showing.
-    var barHiders = 0
+    var tab: Tab = .forest { didSet { visited.insert(tab) } }
+    /// The tabs opened so far. A tab is built the first time you go to it and then kept, so coming back finds it
+    /// as you left it: the same scroll position, the same page pushed, the same zoom on the map.
+    var visited: Set<Tab> = [.forest]
+    /// The pages pushed in each tab. Held here so each tab keeps its own history, a second tap on a tab can
+    /// go back to its first page, and the tab bar can tell what is on top.
+    var forestPath: [Route] = []
+    var chatsPath: [Route] = []
+    var waterPath: [Route] = []
+
+    /// A person's page and Plan ahead have their own buttons along the bottom, so the tab bar steps aside for them.
+    var barHidden: Bool {
+        let top: Route? = switch tab {
+        case .forest, .plant: forestPath.last
+        case .chats: chatsPath.last
+        case .water: waterPath.last
+        }
+        switch top {
+        case .person, .planAhead: return true
+        default: return false
+        }
+    }
+
+    /// Tapping the tab you are already on goes back to its first page, as the system's tab bar does.
+    func select(_ next: Tab) {
+        if next == tab {
+            switch next {
+            case .forest, .plant: forestPath = []
+            case .chats: chatsPath = []
+            case .water: waterPath = []
+            }
+        } else {
+            tab = next
+        }
+    }
     var debrief: DebriefTarget?
     var planting = false
     /// Set before `planting` to start the form on a given island.
@@ -60,6 +92,8 @@ final class AppState {
     /// Lands on a person's page, wherever you are. Used after planting a tree or finishing a debrief somewhere else.
     func open(person id: UUID) {
         guard viewingPerson != id else { return }
+        // Pages left open in the other tabs are closed, so nothing is waiting there when you go back.
+        chatsPath = []; waterPath = []
         showPerson = id
         tab = .forest
     }
@@ -91,19 +125,25 @@ struct RootView: View {
 
     private var tabs: some View {
         @Bindable var app = app
-        return Group {
-            switch app.tab {
-            case .forest: ForestView()
-            case .chats: ChatsView()
-            case .water: WaterView()
-            case .plant: ForestView()
-            }
+        // Every tab you have opened stays alive under the one you are on, so switching is instant (no fade,
+        // no rebuilding) and each tab is exactly as you left it.
+        return ZStack {
+            ForestView().tabLayer(shown: app.tab == .forest || app.tab == .plant)
+            if app.visited.contains(.chats) { ChatsView().tabLayer(shown: app.tab == .chats) }
+            if app.visited.contains(.water) { WaterView().tabLayer(shown: app.tab == .water) }
         }
         // The bar floats over the screens; each screen reserves room for it with tabBarSpace().
         // (A safe-area inset set out here does not reach the views inside a NavigationStack.)
         .overlay(alignment: .bottom) {
-            // Five labels share the width of the phone, so the bar stops growing a little earlier than the rest.
-            if app.barHiders == 0 { TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge) }
+            ZStack {
+                // Four labels share the width of the phone, so the bar stops growing a little earlier than the rest.
+                if !app.barHidden {
+                    TabBar().dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            // It slides away as a page with its own bottom buttons is pushed, and back as that page is left.
+            .animation(.snappy(duration: 0.3), value: app.barHidden)
         }
         // A save says so: a line at the bottom for a couple of seconds, clear of the tab bar and of a page's own buttons.
         .overlay(alignment: .bottom) {
@@ -115,7 +155,7 @@ struct RootView: View {
                 }
                 .id(toast.id)
                 // Above the tab bar and its raised Water button; on a page with its own bottom buttons, just above those.
-                .padding(.bottom, app.barHiders == 0 ? TabBar.reserved + 6 : 88)
+                .padding(.bottom, app.barHidden ? 88 : TabBar.reserved + 6)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .allowsHitTesting(toast.undo != nil)
             }
@@ -194,18 +234,14 @@ extension View {
         }
     }
 
-    func hidesTabBar() -> some View { modifier(HidesTabBar()) }
+    /// One tab's screen in the stack of tabs: seen, touched and read out only while it is the tab you are on.
+    func tabLayer(shown: Bool) -> some View {
+        opacity(shown ? 1 : 0).allowsHitTesting(shown).accessibilityHidden(!shown)
+    }
 
     /// Keeps a screen's content, and anything pinned to its bottom, clear of the floating tab bar.
     func tabBarSpace() -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: TabBar.reserved) }
-    }
-}
-
-private struct HidesTabBar: ViewModifier {
-    @Environment(AppState.self) private var app
-    func body(content: Content) -> some View {
-        content.onAppear { app.barHiders += 1 }.onDisappear { app.barHiders = max(0, app.barHiders - 1) }
     }
 }
 
@@ -229,6 +265,8 @@ struct TabBar: View {
             item(.plant, "Plant", asset: "icon-sprout")
         }
         .padding(5)
+        // Only the highlight slides between tabs. The screens themselves change at once.
+        .animation(.snappy(duration: 0.25), value: app.tab)
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 24)
         .frame(height: TabBar.reserved, alignment: .bottom)
@@ -238,7 +276,7 @@ struct TabBar: View {
         let active = app.tab == tab
         return Button {
             Haptic.pick()
-            if tab == .plant { app.planting = true } else { withAnimation(.snappy(duration: 0.25)) { app.tab = tab } }
+            if tab == .plant { app.planting = true } else { app.select(tab) }
         } label: {
             VStack(spacing: 2) {
                 Group {

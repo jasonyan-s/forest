@@ -13,7 +13,8 @@ struct WaterView: View {
     @State private var calendarNote: String?
 
     var body: some View {
-        NavigationStack {
+        @Bindable var app = app
+        return NavigationStack(path: $app.waterPath) {
             Group {
                 if !justAdded.isEmpty { onCalendar } else if store.needWater.isEmpty { allWatered } else { list }
             }

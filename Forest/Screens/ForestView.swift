@@ -18,7 +18,6 @@ struct ForestView: View {
     @State private var legendOpen = false
     @State private var mapFramed = false
     /// The pages pushed on top of the map. Held here so the app can open someone's page from anywhere.
-    @State private var path: [Route] = []
 
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     /// Tapping the search field is enough to open search: the leaf categories show before you type.
@@ -28,11 +27,12 @@ struct ForestView: View {
     private func showAskedPerson() {
         guard let id = app.showPerson else { return }
         app.showPerson = nil
-        path = [.person(id)]
+        app.forestPath = [.person(id)]
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        @Bindable var app = app
+        return NavigationStack(path: $app.forestPath) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     header
@@ -87,24 +87,8 @@ struct ForestView: View {
 
     private var header: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Forest").style(.largeTitle)
-                // Two separate things side by side: a count, and a link. No punctuation holding them together.
-                HStack(spacing: 10) {
-                    Text("\(store.people.count) \(store.people.count == 1 ? "person" : "people") on \(store.islands.count) \(store.islands.count == 1 ? "island" : "islands")")
-                        .style(.subhead, Theme.secondary)
-                    let thirsty = store.needWater.count
-                    if thirsty > 0 {
-                        Button { app.tab = .water } label: {
-                            Text("\(thirsty) \(thirsty == 1 ? "needs" : "need") water").font(TextStyle.subhead.font.weight(.semibold)).foregroundStyle(Theme.alert)
-                                .tapArea(horizontal: 8, vertical: 14)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Text("all watered").style(.subhead, Theme.secondary)
-                    }
-                }
-            }
+            // The title alone. How many need water is on the Water tab's badge, and each of those trees is marked on the map.
+            Text("Forest").style(.largeTitle)
             Spacer()
             // Only while the withering test has the date moved forward. Tap to come back to today.
             if store.dayShift != 0 {
@@ -219,18 +203,14 @@ struct IslandTrees: View, Equatable {
     }
 }
 
-/// The name and head count under an island.
+/// The name under an island.
 struct IslandLabel: View {
     var name: String
-    var count: Int
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(name).style(.callout)
-            Text("\(count)").style(.callout, Theme.secondary)
-        }
-        .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
-        .lift(.pill)
+        Text(name).style(.callout).lineLimit(1)
+            .padding(.horizontal, 12).frame(minHeight: 32).background(Theme.surface, in: Capsule())
+            .lift(.pill)
     }
 }
 

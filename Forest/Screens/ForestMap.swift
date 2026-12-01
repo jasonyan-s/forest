@@ -125,7 +125,7 @@ struct ForestMap: View {
                             VStack(spacing: -6) {
                                 IslandTrees(island: island, width: laidOut).equatable()
                                     .scaleEffect(stretch, anchor: .bottom)
-                                IslandLabel(name: island.name, count: count).scaleEffect(labelScale, anchor: .top)
+                                IslandLabel(name: island.name).scaleEffect(labelScale, anchor: .top)
                             }
                             // The tile grows upward from its bottom edge; this keeps the whole cell centred on its spot.
                             .offset(y: IslandTile.height(width: laidOut, count: count) * (stretch - 1) / 2)
@@ -312,8 +312,8 @@ struct ForestMap: View {
     /// people each island holds, and how wide each name is. The grouping itself is worked out in `IslandCluster`.
     private func plan(in size: CGSize) -> (key: String, people: [Int], labels: [CGFloat], area: CGRect) {
         let people = store.islands.map { store.people(on: $0).count }
-        // Roughly how wide each name pill is: the padding, the name and the head count.
-        let labels = zip(store.islands, people).map { CGFloat(40 + $0.name.count * 6 + String($1).count * 9) }
+        // Roughly how wide each name pill is: the padding and the name.
+        let labels = store.islands.map { CGFloat(28 + $0.name.count * 8) }
         let top: CGFloat = 14, bottom: CGFloat = 48, side: CGFloat = 10   // clear of the header's fade, the New island button and the edges
         let area = CGRect(x: side, y: top, width: size.width - side * 2, height: size.height - top - bottom)
         return ("\(size.width)x\(size.height):\(people):\(labels)", people, labels, area)

@@ -151,7 +151,6 @@ struct PersonView: View {
             }
             // Message, Plan ahead and Debrief act on the real forest, so the frame-rate test's made-up people do not get them.
             .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isScratch { actions(person) } }
-            .hidesTabBar()
             .sheet(item: $openLeaf) { ref in
                 LeafSheet(personID: personID, leafID: ref.id) { kind in
                     // Close the sheet first, then push the category page.
@@ -273,7 +272,8 @@ struct PersonView: View {
     private func metLine(_ met: String) -> String {
         let text = met.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
-        if lower.hasPrefix("met ") || lower.hasPrefix("we met") || lower.hasPrefix("introduced") { return text }
+        // Already a sentence, or not a meeting at all ("Family", "Family friend"): said as written.
+        if lower.hasPrefix("met ") || lower.hasPrefix("we met") || lower.hasPrefix("introduced") || lower.hasPrefix("family") { return text }
         let joiners = ["at ", "in ", "on ", "through ", "via ", "from ", "during ", "over ", "by "]
         let rest = text.prefix(1).lowercased() + text.dropFirst()
         if joiners.contains(where: lower.hasPrefix) { return "Met \(rest)" }

@@ -454,6 +454,18 @@ struct IslandTile: View {
                 let h = spot.width * 56 / 48
                 Button { onTap?(tree.id) } label: {
                     TreeView(health: tree.health, kind: tree.kind, width: spot.width, leaves: tree.leaves)
+                        // A tree that needs water has a soft warm glow and a very small "!" just above it,
+                        // so you can pick it out on the map without reading a count.
+                        .shadow(color: tree.health.needsWater ? Theme.thirsty.opacity(0.85) : .clear, radius: tree.health.needsWater ? spot.width * 0.13 : 0)
+                        .overlay(alignment: .top) {
+                            if tree.health.needsWater {
+                                let mark = min(max(spot.width * 0.22, 8), 15)
+                                Text("!").font(.system(size: mark * 0.78, weight: .heavy, design: .rounded)).foregroundStyle(Theme.onAccent)
+                                    .frame(width: mark, height: mark).background(Theme.alert, in: Circle())
+                                    .offset(y: -mark * 0.3)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .background(alignment: .bottom) {
                             if selected == tree.id {
                                 Ellipse().stroke(Theme.pine, lineWidth: 2).frame(width: spot.width * 0.8, height: spot.width * 0.3).offset(y: 2)

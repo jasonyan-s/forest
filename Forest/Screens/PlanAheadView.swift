@@ -105,7 +105,6 @@ struct PlanAheadView: View {
             }
             .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
-            .hidesTabBar()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !loading {
                     let count = chosen.count
