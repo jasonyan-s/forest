@@ -16,7 +16,7 @@ From the command line (keep derived data off the Desktop, or code signing fails)
 xcodebuild -project Forest.xcodeproj -scheme Forest -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath ~/Library/Developer/Xcode/DerivedData/Forest-cli build
 ```
 
-The app starts with sample data for a Penn sophomore recruiting for software engineering internships. The **JY** button on the Forest tab resets it, and opens the Hello world and Hello styles screens.
+The app starts with sample data for a Penn sophomore in computer science: 150 made-up people on 13 islands (professors, classmates, a research lab, big tech, finance, startups, clubs, friends, home, alumni). The firms and courses are real; the people and what they said are not. The **JY** button on the Forest tab resets it, and opens the Hello world and Hello styles screens.
 
 ## What works
 
@@ -66,7 +66,7 @@ The model needs an iPhone with Apple Intelligence switched on (iPhone 15 Pro or 
 | File | What it holds |
 |---|---|
 | `Theme.swift` | Colour, type and spacing tokens from the Figma variables |
-| `Models.swift`, `Store.swift`, `SampleData.swift` | Data, the health (withering) model, JSON persistence, sample data |
+| `Models.swift`, `Store.swift`, `SampleData.swift`, `SampleNetwork.swift` | Data, the health (withering) model, JSON persistence, sample data (18 people written out, 132 in a table) |
 | `Components.swift` | The tree and island drawing, chips, buttons |
 | `ForestApp.swift` | App entry, tab bar, navigation routes |
 | `Screens/` | One file per screen; `ForestMap.swift` is the pan-and-zoom island world |
@@ -87,7 +87,7 @@ Technical requirement 3. `Withering` in `Models.swift`, used by `ForestStore.hea
 - **Thirsty** until frequency × (1 + closeness × kind).
 - **Withering** after that. No chat yet is a sapling.
 
-Frequency is the person's "Water again in" choice (2 weeks, 1 month or 3 months, plus whatever the person is already on, such as the 3 weeks some sample people have; a new tree starts on its island's rhythm). Closeness is how well you know them: Just met 0.6, Know a bit 0.8, Friendly 1.0, Close 1.2, Mentor 1.1. Kind belongs to the island: Friends 0.9, School 1.0, Work 1.1. You pick the kind when you make an island. So a work contact you are close to lasts longer once overdue than a friend you just met. The numbers are a first guess and easy to change.
+Frequency is the person's "Water again in" choice (2 weeks, 1 month or 3 months, plus whatever the person is already on, such as the 3 weeks some sample people have; a new tree starts on its island's rhythm). Closeness is how well you know them: Just met 0.6, Know a bit 0.8, Friendly 1.0, Close 1.2, Mentor 1.1. Kind belongs to the island: Friends 0.9, School 1.0, Work 1.1. A new island is a School island; the sample islands have their kinds set. So a work contact you are close to lasts longer once overdue than a friend you just met. The numbers are a first guess and easy to change.
 
 To see it run: JY → Hello world → Withering formula. The slider moves the app's idea of today forward by up to 120 days without touching the phone's clock; tree health, the chat lists, scheduling and island counts all follow it (an amber "+N days" pill shows on Forest while it is on, tap it to come back).
 
