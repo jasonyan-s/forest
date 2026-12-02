@@ -25,7 +25,7 @@ struct PlanAheadView: View {
                         // Changing your mind about a chat that is booked.
                         if let booked = store.chatsComingUp.first(where: { $0.personID == personID }) {
                             MoreMenu(label: "More for this \(booked.kind.lowercased())") {
-                                Button("Reschedule", systemImage: "calendar.badge.clock") { app.rescheduling = booked }
+                                Button("Reschedule", systemImage: "calendar.badge.clock") { app.reschedule(afterMenu: booked) }
                                 Button("Cancel this \(booked.kind.lowercased())", systemImage: "trash", role: .destructive) { confirmingCancel = true }
                             }
                             .confirmationDialog("Cancel \(booked.kind.lowercased()) with \(person.firstName) on \(booked.date.shortDay)?",

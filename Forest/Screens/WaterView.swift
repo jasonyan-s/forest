@@ -163,7 +163,7 @@ struct WaterView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
         // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
         .contextMenu {
-            if let upcoming { Button("Reschedule", systemImage: "calendar.badge.clock") { app.rescheduling = upcoming } }
+            if let upcoming { Button("Reschedule", systemImage: "calendar.badge.clock") { app.reschedule(afterMenu: upcoming) } }
             if store.extraWater.contains(person.id) {
                 Button("Remove from this week", systemImage: "minus.circle", role: .destructive) {
                     Haptic.pick()

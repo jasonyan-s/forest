@@ -96,7 +96,7 @@ struct ChatsView: View {
         }
         .buttonStyle(RowPressStyle())
         .contextMenu {
-            Button("Reschedule", systemImage: "calendar.badge.clock") { app.rescheduling = chat }
+            Button("Reschedule", systemImage: "calendar.badge.clock") { app.reschedule(afterMenu: chat) }
             Button("Cancel this \(chat.kind.lowercased())", systemImage: "trash", role: .destructive) { remove(chat) }
         }
     }

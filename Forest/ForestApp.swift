@@ -15,7 +15,9 @@ struct ForestApp: App {
                 .environment(app)
                 .tint(Theme.pine)
                 // Dark values exist for every token, but the dark screens are not designed yet.
-                .preferredColorScheme(.light)
+                // Light mode is set for the whole app in Info.plist (UIUserInterfaceStyle), not with preferredColorScheme here.
+                // That modifier lets go for a moment each time a sheet closes, and on a phone in dark mode the whole app
+                // flashed dark and back.
                 // Text grows with the phone's text size up to the largest standard size. Beyond that (the accessibility
                 // sizes) labels overlap on the map and names shrink to a letter, so the app holds at this size instead.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -101,6 +103,15 @@ final class AppState {
     var planting = false
     /// The booked chat being moved to another time, if any. Set from anywhere a booked chat shows.
     var rescheduling: Chat?
+
+    /// Opens the reschedule sheet from a press-and-hold menu. The menu needs a moment to close first:
+    /// a sheet that starts while the menu is still on screen fights with it.
+    func reschedule(afterMenu chat: Chat) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(380))
+            rescheduling = chat
+        }
+    }
     /// The sheet that names a new island. Opened from the + on the Forest page.
     var namingIsland = false
     /// Set before `planting` to start the form on a given island.

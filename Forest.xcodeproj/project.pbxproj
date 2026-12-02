@@ -133,6 +133,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Forest;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Forest adds the catch-ups you book to your calendar and moves them when you reschedule. It looks up only the events it added.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Forest adds the catch-ups you book to your calendar.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Forest records your own voice after a chat so it can turn it into leaves.";
@@ -167,6 +168,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Forest;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Forest adds the catch-ups you book to your calendar and moves them when you reschedule. It looks up only the events it added.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Forest adds the catch-ups you book to your calendar.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Forest records your own voice after a chat so it can turn it into leaves.";
