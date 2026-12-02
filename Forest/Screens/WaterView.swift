@@ -13,6 +13,8 @@ struct WaterView: View {
     @State private var calendarNote: String?
     /// What is typed in the search box over this week's list.
     @State private var query = ""
+    /// What is typed in the add sheet's search box.
+    @State private var addQuery = ""
 
     var body: some View {
         @Bindable var app = app
@@ -41,10 +43,25 @@ struct WaterView: View {
     }
 
     /// Pick people who are not on the list yet; they join it whatever state their tree is in.
+    /// Everyone who can be added, narrowed by what is typed: a name, what they do, or their island.
+    private var addable: [Person] {
+        let q = addQuery.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return store.canAddToWater }
+        return store.canAddToWater.filter { p in
+            p.name.localizedCaseInsensitiveContains(q) || p.role.localizedCaseInsensitiveContains(q)
+                || (store.island(p.islandID)?.name.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
+
     private var addSheet: some View {
         NavigationStack {
             ScrollView {
-                RowGroup(items: store.canAddToWater) { person in
+                if addable.isEmpty {
+                    Text("No one called “\(addQuery.trimmingCharacters(in: .whitespaces))” to add").style(.subhead, Theme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
+                }
+                RowGroup(items: addable) { person in
                     let on = toAdd.contains(person.id)
                     Button { Haptic.pick(); if on { toAdd.remove(person.id) } else { toAdd.insert(person.id) } } label: {
                         PersonRow(person: person, health: store.health(of: person), detail: person.role,
@@ -71,7 +88,11 @@ struct WaterView: View {
             }
             .navigationTitle("Water this week")
             .navigationBarTitleDisplayMode(.inline)
+            // With 150 people, finding one by scrolling is slow: the search box stays at the top of the sheet.
+            .searchable(text: $addQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
+            .scrollDismissesKeyboard(.immediately)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } } }
+            .onDisappear { addQuery = "" }
         }
     }
 
@@ -146,10 +167,21 @@ struct WaterView: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.immediately)
+        // Someone who has just been booked is no longer waiting to be picked.
+        .onChange(of: store.chatsComingUp.count) {
+            picked = picked.filter { id in !store.chatsComingUp.contains { $0.personID == id } }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !picked.isEmpty {
                 BigButton(title: "Add \(picked.count) of \(store.needWater.count) to your calendar", tint: Theme.water) {
                     let order = store.needWater.map(\.id).filter(picked.contains)
+                    // One person: choose the day and time before it is booked. Several: each gets the next free
+                    // lunchtime, and the list that follows lets you move any of them.
+                    if order.count == 1 {
+                        Haptic.pick()
+                        app.booking = BookTarget(id: order[0])
+                        return
+                    }
                     let made = store.schedule(order)
                     Haptic.done()
                     withAnimation { justAdded = made; picked = [] }
