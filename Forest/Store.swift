@@ -322,6 +322,15 @@ final class ForestStore {
     }
 
     /// Cancels a chat that is coming up, or removes one from the record. Leaves it grew stay.
+    /// Books one chat with someone at a time you chose.
+    @discardableResult
+    func book(_ personID: UUID, at date: Date, kind: String = "Coffee") -> Chat {
+        let chat = Chat(personID: personID, date: date, kind: kind)
+        chats.append(chat)
+        save()
+        return chat
+    }
+
     /// Moves a booked chat to another day or time.
     func reschedule(_ id: UUID, to date: Date) {
         guard let i = chats.firstIndex(where: { $0.id == id }) else { return }

@@ -43,6 +43,16 @@ struct PlanAheadView: View {
                         Text("Plan ahead").style(.largeTitle)
                         Text(next.map { "\($0.kind) with \(person.firstName) on \($0.date.shortDay) at \($0.date.clock)" } ?? "With \(person.firstName)")
                             .style(.subhead, Theme.secondary)
+                        // Nothing booked yet: pick a day and time here, and it goes on the calendar.
+                        if next == nil, !store.isScratch {
+                            Button { app.booking = BookTarget(id: person.id) } label: {
+                                Label("Book a time", systemImage: "calendar.badge.plus").font(TextStyle.callout.font.weight(.semibold)).foregroundStyle(Theme.water)
+                                    .padding(.horizontal, 14).frame(minHeight: 40).background(Theme.waterTint, in: Capsule())
+                                    .tapArea(vertical: 2)
+                            }
+                            .buttonStyle(PressStyle())
+                            .padding(.top, 8)
+                        }
                     }
 
                     if !icebreakers.isEmpty {

@@ -333,6 +333,8 @@ struct IslandView: View {
                     // Zoomed in, the island is wider than its panel, so the panel scrolls both ways and no tree is out of reach.
                     ScrollView([.horizontal, .vertical], showsIndicators: false) {
                         IslandTile(trees: people.map { ($0.id, store.health(of: $0), $0.name, $0.treeKind, $0.leafKinds) }, width: 290, selected: selected) { id in
+                            // A tick as you pick a tree.
+                            Haptic.pick()
                             withAnimation(.snappy) { selected = selected == id ? nil : id }
                         }
                         .scaleEffect(scale)
@@ -345,15 +347,7 @@ struct IslandView: View {
                     // The island's ground runs to the screen's edges, like the map it came from.
                     .padding(.horizontal, -Theme.gutter)
                     .zIndex(-1)
-                    .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen) }
-                    // Plant someone straight onto this island: the + sits in the island's other corner, level with the (i),
-                    // and the form opens with this island already picked.
-                    .overlay(alignment: .bottomTrailing) {
-                        if !store.isScratch {
-                            CircleIconButton(systemName: "plus", label: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
-                        }
-                    }
-                    // The tapped person shows under the island, so the trees never get covered or pushed down.
+                    // The tapped person shows under the island, above the two corner buttons, so the trees never get covered.
                     if let id = selected, let person = store.person(id) {
                         NavigationLink(value: Route.person(id)) {
                             PersonRow(person: person, health: store.health(of: person), detail: person.role,
@@ -361,8 +355,22 @@ struct IslandView: View {
                                 .padding(.horizontal, 14).padding(.vertical, 10).card(radius: 14)
                         }
                         .buttonStyle(PressStyle())
+                        // A light knock as you go into that person's page.
+                        .simultaneousGesture(TapGesture().onEnded { Haptic.tap() })
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
+                    // The (i) and the + share one row. With no one picked it tucks up over the island's bottom corners;
+                    // with someone picked it sits under their card.
+                    Color.clear.frame(height: 44)
+                        .overlay(alignment: .bottomLeading) { LegendInfo(open: $legendOpen) }
+                        // Plant someone straight onto this island: the form opens with this island already picked.
+                        .overlay(alignment: .bottomTrailing) {
+                            if !store.isScratch {
+                                CircleIconButton(systemName: "plus", label: "Plant a tree on \(island.name)") { app.plantOn = islandID; app.planting = true }
+                            }
+                        }
+                        .padding(.top, selected == nil ? -52 : 0)
+                        .zIndex(1)
                 }
                 // No box round the island: the whole page is the map's ground, one colour edge to edge,
                 // so there is no band of another colour between the island and the sides of the screen.

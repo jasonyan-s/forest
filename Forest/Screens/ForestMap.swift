@@ -137,6 +137,8 @@ struct ForestMap: View {
                             .accessibilityLabel("\(island.name), \(count) people")
                         }
                         .buttonStyle(PressStyle())
+                        // A light knock as you go into an island.
+                        .simultaneousGesture(TapGesture().onEnded { Haptic.tap() })
                         // Letting go of a lifted island drops it; it must not also open it.
                         .disabled(held)
                         // Hold for a moment to lift the island. The drag that follows is the map's own drag (below), which moves the lifted island.

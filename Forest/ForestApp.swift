@@ -35,6 +35,11 @@ enum Route: Hashable {
     case category(LeafCategory)
 }
 
+/// Who a new chat is being booked with.
+struct BookTarget: Identifiable {
+    let id: UUID
+}
+
 struct DebriefTarget: Identifiable {
     let id = UUID()
     var personID: UUID
@@ -101,6 +106,8 @@ final class AppState {
     }
     var debrief: DebriefTarget?
     var planting = false
+    /// The person a time is being picked for, when nothing is booked with them yet.
+    var booking: BookTarget?
     /// The booked chat being moved to another time, if any. Set from anywhere a booked chat shows.
     var rescheduling: Chat?
 
@@ -212,6 +219,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.planting) { PlantView() }
         .sheet(isPresented: $app.namingIsland) { NewIslandSheet() }
         .sheet(item: $app.rescheduling) { RescheduleSheet(chat: $0) }
+        .sheet(item: $app.booking) { BookSheet(personID: $0.id) }
     }
 }
 

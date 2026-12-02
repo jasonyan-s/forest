@@ -11,6 +11,8 @@ struct WaterView: View {
     @State private var adding = false
     @State private var toAdd: Set<UUID> = []
     @State private var calendarNote: String?
+    /// What is typed in the search box over this week's list.
+    @State private var query = ""
 
     var body: some View {
         @Bindable var app = app
@@ -79,6 +81,25 @@ struct WaterView: View {
         store.needWater.filter { islandFilter == nil || $0.islandID == islandFilter }
     }
 
+    /// The rows under the search box: the island's list, narrowed by what is typed (a name, what they do, or what to ask).
+    /// The big number does not follow the search; it counts the island's list.
+    private var listed: [Person] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return shown }
+        return shown.filter { p in
+            p.name.localizedCaseInsensitiveContains(q) || p.role.localizedCaseInsensitiveContains(q)
+                || (store.opener(for: p)?.text.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
+
+    /// Cancels a booked chat from here, with a line at the bottom that can bring it back.
+    private func cancel(_ chat: Chat) {
+        let before = store.moment()
+        Haptic.warn()
+        withAnimation(.snappy) { store.deleteChat(chat.id) }
+        app.confirm("Cancelled the \(chat.kind.lowercased())", feel: false) { [store] in store.restore(before) }
+    }
+
     /// What the big number counts: "trees need water", or "trees on Classes need water" with an island picked.
     /// Trees you added by hand may not be thirsty, so with any of those on the list it says "to water".
     private var countWords: String {
@@ -115,11 +136,16 @@ struct WaterView: View {
                         }
                     }
                 }
-                if !shown.isEmpty { RowGroup(items: shown) { person in row(person) } }
+                SearchBox(text: $query, label: "Search this week")
+                if !listed.isEmpty { RowGroup(items: listed) { person in row(person) } }
+                else if !shown.isEmpty {
+                    Text("No one this week matches “\(query.trimmingCharacters(in: .whitespaces))”").style(.subhead, Theme.secondary)
+                }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !picked.isEmpty {
                 BigButton(title: "Add \(picked.count) of \(store.needWater.count) to your calendar", tint: Theme.water) {
@@ -163,7 +189,12 @@ struct WaterView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
         // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
         .contextMenu {
-            if let upcoming { Button("Reschedule", systemImage: "calendar.badge.clock") { app.reschedule(afterMenu: upcoming) } }
+            // Their own page, from anyone on the list.
+            Button("Open \(person.firstName)’s page", systemImage: "person.crop.circle") { app.push(.person(person.id)) }
+            if let upcoming {
+                Button("Reschedule", systemImage: "calendar.badge.clock") { app.reschedule(afterMenu: upcoming) }
+                Button("Cancel this \(upcoming.kind.lowercased())", systemImage: "trash", role: .destructive) { cancel(upcoming) }
+            }
             if store.extraWater.contains(person.id) {
                 Button("Remove from this week", systemImage: "minus.circle", role: .destructive) {
                     Haptic.pick()
@@ -259,7 +290,8 @@ struct RescheduleSheet: View {
                 store.reschedule(chat.id, to: date)
                 dismiss()
                 Task {
-                    let result = await PhoneCalendar.move(chat, to: date)
+                    let current = store.chats.first { $0.id == chat.id } ?? chat
+                    let result = await PhoneCalendar.move(current, to: date)
                     // Say plainly whether the phone's calendar followed. Short enough to fit beside Undo.
                     let line = switch result {
                     case .moved: "Moved to \(date.shortDay). Calendar updated"
@@ -277,5 +309,53 @@ struct RescheduleSheet: View {
         .padding(.horizontal, Theme.gutter).padding(.top, 20).padding(.bottom, 8)
         .background(Theme.paper)
         .presentationDetents([.large])
+    }
+}
+
+/// Picks a day and time for a chat with someone who has nothing booked, and puts it on the calendar.
+struct BookSheet: View {
+    @Environment(ForestStore.self) private var store
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    var personID: UUID
+    @State private var date = Date()
+    @State private var ready = false
+
+    var body: some View {
+        let person = store.person(personID)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                CircleIconButton(systemName: "xmark", label: "Close") { dismiss() }
+                Text("Coffee with \(person?.firstName ?? "them")").style(.title).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            DatePicker("Day and time", selection: $date, in: store.today..., displayedComponents: [.date, .hourAndMinute])
+                .datePickerStyle(.graphical)
+                .tint(Theme.water)
+                .labelsHidden()
+            Spacer(minLength: 0)
+            BigButton(title: "Book \(date.shortDay), \(date.clock)", tint: Theme.water) {
+                let chat = store.book(personID, at: date)
+                Haptic.done()
+                dismiss()
+                Task {
+                    // The same chat goes into the phone's calendar; the line says so only when it did.
+                    let note = await PhoneCalendar.add([chat], in: store)
+                    let before = chat.id
+                    app.confirm(note.hasPrefix("Also") ? "Booked \(date.shortDay). In your calendar too" : "Booked \(date.shortDay)", feel: false) { [store] in
+                        store.deleteChat(before)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Theme.gutter).padding(.top, 20).padding(.bottom, 8)
+        .background(Theme.paper)
+        .presentationDetents([.large])
+        .onAppear {
+            // Starts on tomorrow at noon, the time a chat booked from Water gets.
+            guard !ready else { return }
+            ready = true
+            let day = Calendar.current.date(byAdding: .day, value: 1, to: store.today) ?? store.today
+            date = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+        }
     }
 }
