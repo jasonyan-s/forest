@@ -197,28 +197,40 @@ struct WaterView: View {
     private func row(_ person: Person) -> some View {
         let upcoming = store.chatsComingUp.first { $0.personID == person.id }
         let on = picked.contains(person.id)
+        // The row is two things to tap. The tree and name open that person's page, as a row does in every other list.
+        // The control at the far end is the row's own action: the circle picks them for the calendar, or, once a chat
+        // is booked, the calendar opens the plan for it.
         // What to open with is the detail. A booked chat shows its day and time where the others show how long it has been.
-        let label = PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? person.role, detailLines: 2,
-                              value: upcoming?.date.shortDay ?? store.quietValue(person), state: upcoming?.date.clock ?? store.health(of: person).title) {
-            if upcoming == nil {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
+        return HStack(spacing: 0) {
+            NavigationLink(value: Route.person(person.id)) {
+                PersonRow(person: person, health: store.health(of: person), detail: store.opener(for: person)?.text ?? person.role, detailLines: 2,
+                          value: upcoming?.date.shortDay ?? store.quietValue(person), state: upcoming?.date.clock ?? store.health(of: person).title, padded: false)
+                    .padding(.leading, 14).padding(.vertical, 14)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(RowPressStyle())
+            .simultaneousGesture(TapGesture().onEnded { Haptic.tap() })
+            if upcoming != nil {
+                NavigationLink(value: Route.planAhead(person.id)) {
+                    Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
+                        .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
+                        .frame(width: 58).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Plan ahead with \(person.firstName)")
             } else {
-                Image(systemName: "calendar").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.water)
-                    .frame(width: 30, height: 30).background(Theme.waterTint, in: Circle())
+                Button { Haptic.pick(); if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: {
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 26)).foregroundStyle(on ? Theme.water : Theme.secondary)
+                        // The whole end of the row picks, not only the circle's own 26 pt.
+                        .frame(width: 58).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Add \(person.firstName) to your calendar")
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .background(on ? Theme.waterTint : Theme.surface)
-        return Group {
-            if upcoming != nil {
-                // Already booked: nothing to pick, so the row opens the plan for that chat.
-                NavigationLink(value: Route.planAhead(person.id)) { label }
-            } else {
-                Button { Haptic.pick(); if on { picked.remove(person.id) } else { picked.insert(person.id) } } label: { label }
-            }
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityAddTraits(on ? .isSelected : [])
         // Someone you added yourself can come off again; a thirsty tree is on the list until it is watered.
         .contextMenu {
             // Their own page, from anyone on the list.
